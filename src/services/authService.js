@@ -64,7 +64,7 @@ export const PLAN_CATALOG = [
     perks: [
       'Permanent access to all 7 Units & future updates',
       'No recurring renewals — pay once, study forever',
-      'All Mock Tests, Tapescripts & Notebook exports',
+      'All Mock Tests, Transcripts & Notebook exports',
     ],
   },
 ];

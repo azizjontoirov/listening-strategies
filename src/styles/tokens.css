@@ -63,7 +63,15 @@
   --container-max: 1260px;
 }
 
-/* Font scale presets (CD-IELTS A- / A / A+) */
+/* Multi-step font zoom presets (CD-IELTS A- / % / A+) */
+body[data-font="85"]  { --base-size: 13px; }
+body[data-font="95"]  { --base-size: 14.5px; }
+body[data-font="100"] { --base-size: 15.5px; }
+body[data-font="110"] { --base-size: 17px; }
+body[data-font="120"] { --base-size: 18.5px; }
+body[data-font="130"] { --base-size: 20.5px; }
+body[data-font="145"] { --base-size: 22.5px; }
+/* Backward compatibility with legacy sm/md/lg prefs */
 body[data-font="sm"] { --base-size: 14px; }
 body[data-font="md"] { --base-size: 15.5px; }
 body[data-font="lg"] { --base-size: 18px; }
@@ -148,6 +156,7 @@ html, body {
   margin: 0;
   padding: 0;
   min-height: 100%;
+  overflow-x: clip;
   background-color: var(--bg-canvas);
   background-image: radial-gradient(var(--bg-dot) 1.2px, transparent 1.2px);
   background-size: 22px 22px;

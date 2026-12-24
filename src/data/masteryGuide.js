@@ -100,12 +100,12 @@ export const MASTERY_PLAYBOOK = {
           detail: 'Play the MP3 once at 1.0x without pausing. Use the Highlighter to mark anchor nouns and word limits BEFORE pressing Play.',
         },
         {
-          label: 'Step 2 — Re-Listen to Mistakes BEFORE Opening Tapescript',
-          detail: 'After clicking Check & Analyze, keep the Tapescript closed for 60 seconds! Replay only the missed lines with our −5s button or A-B Loop to see if your ear catches it the second time.',
+          label: 'Step 2 — Re-Listen to Mistakes BEFORE Opening Transcript',
+          detail: 'After clicking Check & Analyze, keep the Transcript closed for 60 seconds! Replay only the missed lines with our −5s button or A-B Loop to see if your ear catches it the second time.',
         },
         {
-          label: 'Step 3 — Tapescript Forensic Check',
-          detail: 'Open the Tapescript and compare the exact question word vs. the exact spoken paraphrase. Highlight the spoken phrase and click "+ Keyword" to drop it straight into your Keyword Table.',
+          label: 'Step 3 — Transcript Forensic Check',
+          detail: 'Open the Transcript and compare the exact question word vs. the exact spoken paraphrase. Highlight the spoken phrase and click "+ Keyword" to drop it straight into your Keyword Table.',
         },
         {
           label: 'Step 4 — Tag Your Root Cause (TR / PR / SP / NM / LC)',

@@ -112,15 +112,20 @@
 .section-tab-title { font-weight: 800; font-size: 0.88rem; }
 .section-tab-range { font-family: var(--font-mono); font-size: 0.74rem; color: var(--ink-muted); }
 
-/* Workspace Split Layout */
+/* Workspace Split Layout (strict min-width:0 prevents wide tables from pushing Side Panel off-screen!) */
 .workspace-grid {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 18px;
   align-items: start;
+  max-width: 100%;
+}
+.workspace-grid > * {
+  min-width: 0;
+  max-width: 100%;
 }
 .workspace-grid.has-side-panel {
-  grid-template-columns: 1.25fr 0.95fr;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.95fr);
 }
 
 .question-sheet {
@@ -129,6 +134,9 @@
   border-radius: var(--r-lg);
   padding: 26px 28px;
   box-shadow: var(--shadow-sm);
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: hidden;
 }
 
 .sheet-header {
@@ -440,7 +448,9 @@
 /* Colorful IELTS Tables */
 .table-scroll-wrap {
   width: 100%;
+  max-width: 100%;
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
   border-radius: 12px;
   border: 1px solid var(--border-strong);
 }
@@ -448,7 +458,12 @@
   width: 100%;
   border-collapse: collapse;
   background: var(--surface-elevated);
-  min-width: 460px;
+}
+.ielts-table .ielts-input {
+  min-width: 82px;
+  width: 100%;
+  padding: 6px 8px;
+  font-size: 0.88em;
 }
 .ielts-table caption {
   text-align: left;

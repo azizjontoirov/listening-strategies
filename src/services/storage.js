@@ -46,7 +46,7 @@ const DEFAULT_PREFS = {
   mode: 'studio',           // 'studio' | 'exam'
   contrast: 'standard',     // 'standard' | 'black-yellow' | 'yellow-black'
   theme: 'light',           // 'light' | 'eyecare' (warm low-fatigue dark studio)
-  fontSize: 'md',           // 'sm' | 'md' | 'lg'
+  fontSize: '100',          // '85' | '95' | '100' | '110' | '120' | '130' | '145'
   playbackRate: 1.0,
   volume: 0.9,
   activeHighlightColor: 'yellow',
@@ -99,6 +99,18 @@ class StorageRepository {
     const all = this.driver.get('drafts', {});
     delete all[activityId];
     this.driver.set('drafts', all);
+  }
+
+  // ---- Dictation / Note-Taking Scratchpad (per activity) ----
+  getScratchpad(activityId) {
+    const all = this.driver.get('scratchpads', {});
+    return all[activityId] || '';
+  }
+
+  saveScratchpad(activityId, text) {
+    const all = this.driver.get('scratchpads', {});
+    all[activityId] = String(text ?? '');
+    this.driver.set('scratchpads', all);
   }
 
   // ---- Completed Attempts & Progress ----

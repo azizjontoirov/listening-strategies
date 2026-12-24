@@ -10,13 +10,21 @@
 
 import { icons } from './icons.js?v=2';
 import { esc } from './homeView.js?v=2';
-import { storage } from '../services/storage.js?v=6';
+import { storage } from '../services/storage.js?v=8';
 import { audioEngine, formatTime } from '../engine/audioEngine.js';
 import { highlighter } from '../engine/highlighter.js?v=2';
 import { extractActivityQuestions, gradeActivity, MISTAKE_META } from '../engine/grading.js';
 import { renderSvgVisual } from '../visuals/svgRenderer.js';
 
 const KW_CATEGORIES = ['Synonym', 'Distractor', 'Spelling', 'Number', 'Expression'];
+const FONT_STEPS = ['85', '95', '100', '110', '120', '130', '145'];
+
+function normalizeFontStep(val) {
+  if (FONT_STEPS.includes(String(val))) return String(val);
+  if (val === 'sm') return '95';
+  if (val === 'lg') return '120';
+  return '100';
+}
 
 export function renderActivityView(unit, activity, { onNavigate, onToast }) {
   const prefs = storage.getPrefs();
@@ -249,13 +257,14 @@ export function renderActivityView(unit, activity, { onNavigate, onToast }) {
     if (q.kind === 'mcq') {
       return `
         <div class="mcq-options">
-          ${(q.options || []).map((opt) => {
+          ${(q.options || []).map((opt, oIdx) => {
             const optVal = typeof opt === 'string' ? opt : opt.value;
             const optLbl = typeof opt === 'string' ? opt : opt.label;
+            const badgeText = String(optVal).length <= 2 ? optVal : String.fromCharCode(65 + oIdx);
             const selected = String(val || '').toUpperCase() === String(optVal).toUpperCase();
             return `
               <button type="button" class="mcq-opt ${selected ? 'selected' : ''}" data-mcq-q="${esc(q.id)}" data-mcq-val="${esc(optVal)}">
-                <span class="mcq-opt-key">${esc(optVal)}</span>
+                <span class="mcq-opt-key">${esc(badgeText)}</span>
                 <span>${esc(optLbl)}</span>
               </button>
             `;
@@ -273,9 +282,10 @@ export function renderActivityView(unit, activity, { onNavigate, onToast }) {
             const optVal = typeof opt === 'string' ? opt : opt.value;
             const optLbl = typeof opt === 'string' ? opt : opt.label;
             const selected = selectedArr.includes(optVal);
+            const idleBadge = String(optVal).length <= 2 ? optVal : '☐';
             return `
-              <button type="button" class="mcq-opt ${selected ? 'selected' : ''}" data-mcqm-q="${esc(q.id)}" data-mcqm-val="${esc(optVal)}">
-                <span class="mcq-opt-key">${selected ? '✓' : esc(optVal)}</span>
+              <button type="button" class="mcq-opt ${selected ? 'selected' : ''}" data-mcqm-q="${esc(q.id)}" data-mcqm-val="${esc(optVal)}" data-idle-badge="${esc(idleBadge)}">
+                <span class="mcq-opt-key">${selected ? '✓' : esc(idleBadge)}</span>
                 <span>${esc(optLbl)}</span>
               </button>
             `;
@@ -584,7 +594,7 @@ export function renderActivityView(unit, activity, { onNavigate, onToast }) {
             </div>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
-            <button type="button" class="btn btn-secondary btn-sm" id="btn-open-ts-review">${icons.script}<span>Review Tapescript</span></button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-open-ts-review">${icons.script}<span>Review Transcript</span></button>
             <button type="button" class="btn btn-primary btn-sm" id="btn-retry-act">Try Again</button>
           </div>
         </div>
@@ -657,17 +667,17 @@ export function renderActivityView(unit, activity, { onNavigate, onToast }) {
     const ts = activity.tapescript || [];
     const tsPages = activity.tapescriptPages || [];
     if (!ts.length && !tsPages.length) {
-      return `<p class="muted">No tapescript available for this activity in the source scan.</p>`;
+      return `<p class="muted">No transcript available for this activity in the source scan.</p>`;
     }
     if (!tapescriptRevealed && !gradedResult) {
       return `
         <div style="text-align:center;padding:28px 12px">
           <div style="font-size:1.5rem;margin-bottom:8px">🎧</div>
-          <h4 style="margin:0 0 6px">Tapescript Protected (No Spoilers)</h4>
+          <h4 style="margin:0 0 6px">Transcript Protected (No Spoilers)</h4>
           <p class="muted" style="font-size:0.86rem;margin:0 0 16px">
-            Best IELTS practice: complete your first listen and click <strong>Check &amp; Analyze</strong> before reading the script.
+            Best IELTS practice: complete your first listen and click <strong>Check &amp; Analyze</strong> before reading the transcript.
           </p>
-          <button type="button" class="btn btn-secondary btn-sm" id="btn-reveal-ts">Reveal Tapescript Anyway</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-reveal-ts">Reveal Transcript Anyway</button>
         </div>
       `;
     }
@@ -688,10 +698,32 @@ export function renderActivityView(unit, activity, { onNavigate, onToast }) {
       ` : ''}
       ${tsPages.length ? `
         <div class="ts-pages-stack" style="margin-top:12px;display:flex;flex-direction:column;gap:10px">
-          <div class="ts-section-divider">Original Book Tapescript Reference</div>
-          ${tsPages.map((p) => `<img class="visual-img" src="assets/tapescripts/p${p}.png" alt="Book tapescript page ${p}" loading="lazy" />`).join('')}
+          <div class="ts-section-divider">Original Book Transcript Reference</div>
+          ${tsPages.map((p) => `<img class="visual-img" src="assets/tapescripts/p${p}.png" alt="Book transcript page ${p}" loading="lazy" />`).join('')}
         </div>
       ` : ''}
+    `;
+  }
+
+  function renderScratchpadContent() {
+    const savedText = storage.getScratchpad(activity.id);
+    return `
+      <div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px">
+          <strong style="font-size:0.88rem">Dictation &amp; Note-Taking Pad</strong>
+          <span class="mono muted" style="font-size:0.72rem">Auto-saved</span>
+        </div>
+        <p class="muted" style="font-size:0.8rem;margin:0 0 10px">
+          Pause audio as you listen, write down key phrases, numbers, or distractors here, then switch to <strong>Transcript</strong> to verify.
+        </p>
+        <textarea
+          id="activity-scratchpad"
+          class="ielts-input"
+          rows="12"
+          style="width:100%;resize:vertical;line-height:1.65;font-size:0.9rem"
+          placeholder="Type what you hear while listening (numbers, keywords, speaker corrections)..."
+        >${esc(savedText)}</textarea>
+      </div>
     `;
   }
 
@@ -722,10 +754,10 @@ export function renderActivityView(unit, activity, { onNavigate, onToast }) {
             <span id="live-timer-val">${mode === 'exam' ? formatTime(Math.max(0, (activity.recommendedMinutes || 5) * 60 - elapsedSec)) : formatTime(elapsedSec)}</span>
           </div>
 
-          <div class="accessibility-bar" title="CD-IELTS Font Size">
-            <button type="button" class="acc-btn ${curPrefs.fontSize === 'sm' ? 'active' : ''}" data-font-size="sm">A-</button>
-            <button type="button" class="acc-btn ${curPrefs.fontSize === 'md' ? 'active' : ''}" data-font-size="md">A</button>
-            <button type="button" class="acc-btn ${curPrefs.fontSize === 'lg' ? 'active' : ''}" data-font-size="lg">A+</button>
+          <div class="accessibility-bar" title="Font Size Zoom (85% – 145%)">
+            <button type="button" class="acc-btn" id="btn-font-dec" ${normalizeFontStep(curPrefs.fontSize) === FONT_STEPS[0] ? 'disabled' : ''}>A-</button>
+            <button type="button" class="acc-btn active" id="btn-font-reset" title="Click to reset to 100%">${normalizeFontStep(curPrefs.fontSize)}%</button>
+            <button type="button" class="acc-btn" id="btn-font-inc" ${normalizeFontStep(curPrefs.fontSize) === FONT_STEPS[FONT_STEPS.length - 1] ? 'disabled' : ''}>A+</button>
           </div>
 
           <div class="accessibility-bar" title="CD-IELTS Contrast Theme">
@@ -739,7 +771,7 @@ export function renderActivityView(unit, activity, { onNavigate, onToast }) {
           </button>
 
           <button type="button" class="btn btn-secondary btn-sm" id="btn-toggle-side">
-            ${icons.script}<span>${sideOpen ? 'Hide Script / Notes' : 'Script &amp; Keywords'}</span>
+            ${icons.script}<span>${sideOpen ? 'Hide Transcript / Notes' : 'Transcript &amp; Notes'}</span>
           </button>
         </div>
       </div>
@@ -855,11 +887,17 @@ export function renderActivityView(unit, activity, { onNavigate, onToast }) {
         ${sideOpen ? `
           <aside class="side-studio-panel">
             <div class="side-tabs">
-              <button type="button" class="side-tab ${sideTab === 'tapescript' ? 'active' : ''}" data-side-tab="tapescript">Tapescript</button>
-              <button type="button" class="side-tab ${sideTab === 'keywords' ? 'active' : ''}" data-side-tab="keywords">Keyword Table (${storage.getActivityKeywords(activity.id).length})</button>
+              <button type="button" class="side-tab ${sideTab === 'tapescript' ? 'active' : ''}" data-side-tab="tapescript">Transcript</button>
+              <button type="button" class="side-tab ${sideTab === 'scratchpad' ? 'active' : ''}" data-side-tab="scratchpad">Scratchpad</button>
+              <button type="button" class="side-tab ${sideTab === 'keywords' ? 'active' : ''}" data-side-tab="keywords">Keywords (${storage.getActivityKeywords(activity.id).length})</button>
             </div>
             <div class="side-body">
-              ${sideTab === 'tapescript' ? renderTapescriptContent() : renderKeywordTableSection('side')}
+              ${sideTab === 'tapescript'
+                ? renderTapescriptContent()
+                : sideTab === 'scratchpad'
+                  ? renderScratchpadContent()
+                  : renderKeywordTableSection('side')
+              }
             </div>
           </aside>
         ` : ''}
@@ -908,13 +946,24 @@ export function renderActivityView(unit, activity, { onNavigate, onToast }) {
       });
     });
 
-    wrap.querySelectorAll('[data-font-size]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const fontSize = btn.dataset.fontSize;
-        storage.updatePrefs({ fontSize });
-        document.body.dataset.font = fontSize;
-        render();
-      });
+    const stepFont = (delta) => {
+      const cur = normalizeFontStep(storage.getPrefs().fontSize);
+      const idx = FONT_STEPS.indexOf(cur);
+      const next = FONT_STEPS[Math.max(0, Math.min(FONT_STEPS.length - 1, idx + delta))];
+      storage.updatePrefs({ fontSize: next });
+      document.body.dataset.font = next;
+      render();
+    };
+    wrap.querySelector('#btn-font-dec')?.addEventListener('click', () => stepFont(-1));
+    wrap.querySelector('#btn-font-inc')?.addEventListener('click', () => stepFont(1));
+    wrap.querySelector('#btn-font-reset')?.addEventListener('click', () => {
+      storage.updatePrefs({ fontSize: '100' });
+      document.body.dataset.font = '100';
+      render();
+    });
+
+    wrap.querySelector('#activity-scratchpad')?.addEventListener('input', (e) => {
+      storage.saveScratchpad(activity.id, e.target.value);
     });
 
     wrap.querySelectorAll('[data-contrast-mode]').forEach((btn) => {
@@ -1059,7 +1108,7 @@ export function renderActivityView(unit, activity, { onNavigate, onToast }) {
         setAnswer(qId, cur);
         btn.classList.toggle('selected', cur.includes(val));
         const keyEl = btn.querySelector('.mcq-opt-key');
-        if (keyEl) keyEl.textContent = cur.includes(val) ? '✓' : val;
+        if (keyEl) keyEl.textContent = cur.includes(val) ? '✓' : (btn.dataset.idleBadge || '☐');
       });
     });
 
