@@ -1,0 +1,325 @@
+/**
+ * Storage Repository — Per-Account Isolated Persistence + Daily Wellness & Goal Tracking.
+ * Uses LocalStorageDriver now; swap driver with Supabase/Firebase later without touching UI code.
+ */
+
+import { authService } from './authService.js?v=6';
+
+const BASE_PREFIX = 'ls_acoustic_v1_';
+
+class LocalStorageDriver {
+  _scopePrefix() {
+    const uid = authService.getCurrentUserId();
+    return uid ? `${BASE_PREFIX}acct_${uid}_` : `${BASE_PREFIX}guest_`;
+  }
+
+  get(key, fallback, globalScope = false) {
+    try {
+      const prefix = globalScope ? BASE_PREFIX : this._scopePrefix();
+      const raw = window.localStorage.getItem(prefix + key);
+      if (raw === null) return fallback;
+      return JSON.parse(raw);
+    } catch {
+      return fallback;
+    }
+  }
+
+  set(key, value, globalScope = false) {
+    try {
+      const prefix = globalScope ? BASE_PREFIX : this._scopePrefix();
+      window.localStorage.setItem(prefix + key, JSON.stringify(value));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  remove(key, globalScope = false) {
+    try {
+      const prefix = globalScope ? BASE_PREFIX : this._scopePrefix();
+      window.localStorage.removeItem(prefix + key);
+    } catch { /* ignore */ }
+  }
+}
+
+const DEFAULT_PREFS = {
+  mode: 'studio',           // 'studio' | 'exam'
+  contrast: 'standard',     // 'standard' | 'black-yellow' | 'yellow-black'
+  theme: 'light',           // 'light' | 'eyecare' (warm low-fatigue dark studio)
+  fontSize: 'md',           // 'sm' | 'md' | 'lg'
+  playbackRate: 1.0,
+  volume: 0.9,
+  activeHighlightColor: 'yellow',
+  dailyGoal: 2,             // Bite-sized anti-fatigue daily target (2 sessions/day)
+  earRestMinutes: 20,       // Gentle break reminder after 20 min of active listening
+};
+
+class StorageRepository {
+  constructor(driver = new LocalStorageDriver()) {
+    this.driver = driver;
+    this._listeners = new Set();
+  }
+
+  subscribe(fn) {
+    this._listeners.add(fn);
+    return () => this._listeners.delete(fn);
+  }
+
+  _emit(topic) {
+    for (const fn of this._listeners) {
+      try { fn(topic); } catch { /* noop */ }
+    }
+  }
+
+  // ---- Preferences ----
+  getPrefs() {
+    return { ...DEFAULT_PREFS, ...this.driver.get('prefs', {}, true) };
+  }
+
+  updatePrefs(partial) {
+    const next = { ...this.getPrefs(), ...partial };
+    this.driver.set('prefs', next, true);
+    this._emit('prefs');
+    return next;
+  }
+
+  // ---- Drafts ----
+  getDraft(activityId) {
+    const all = this.driver.get('drafts', {});
+    return all[activityId] || { answers: {}, flags: {}, updatedAt: null };
+  }
+
+  saveDraft(activityId, draft) {
+    const all = this.driver.get('drafts', {});
+    all[activityId] = { ...draft, updatedAt: Date.now() };
+    this.driver.set('drafts', all);
+  }
+
+  clearDraft(activityId) {
+    const all = this.driver.get('drafts', {});
+    delete all[activityId];
+    this.driver.set('drafts', all);
+  }
+
+  // ---- Completed Attempts & Progress ----
+  getAllAttempts() {
+    return this.driver.get('attempts', {});
+  }
+
+  getAttempt(activityId) {
+    return this.getAllAttempts()[activityId] || null;
+  }
+
+  saveAttempt(activityId, attemptData) {
+    const all = this.getAllAttempts();
+    const prev = all[activityId];
+    const bestScore = prev ? Math.max(prev.bestScore || 0, attemptData.score) : attemptData.score;
+    const attemptCount = (prev?.attemptCount || 0) + 1;
+    all[activityId] = {
+      ...attemptData,
+      bestScore,
+      bestTotal: attemptData.total,
+      attemptCount,
+      completedAt: Date.now(),
+    };
+    this.driver.set('attempts', all);
+    this._recordStudyDay();
+    this._incrementTodaySessions(activityId);
+    this._emit('attempts');
+    return all[activityId];
+  }
+
+  updateMistakeTag(activityId, questionId, tag) {
+    const all = this.getAllAttempts();
+    if (!all[activityId]) return;
+    all[activityId].mistakeTags = {
+      ...(all[activityId].mistakeTags || {}),
+      [questionId]: tag,
+    };
+    this.driver.set('attempts', all);
+    this._emit('attempts');
+  }
+
+  // ---- Daily Goal & Anti-Fatigue Listening Tracker ----
+  _todayKey() {
+    return new Date().toISOString().slice(0, 10);
+  }
+
+  _incrementTodaySessions(activityId) {
+    const today = this._todayKey();
+    const log = this.driver.get('daily_sessions', {});
+    const set = new Set(log[today] || []);
+    set.add(activityId);
+    log[today] = Array.from(set);
+    this.driver.set('daily_sessions', log);
+  }
+
+  getTodayProgress() {
+    const today = this._todayKey();
+    const log = this.driver.get('daily_sessions', {});
+    const doneToday = (log[today] || []).length;
+    const goal = this.getPrefs().dailyGoal || 2;
+    return { doneToday, goal, pct: Math.min(100, Math.round((doneToday / goal) * 100)) };
+  }
+
+  addListeningSeconds(seconds) {
+    const today = this._todayKey();
+    const log = this.driver.get('listen_seconds', {});
+    log[today] = (log[today] || 0) + seconds;
+    this.driver.set('listen_seconds', log);
+    return log[today];
+  }
+
+  getTodayListeningMinutes() {
+    const today = this._todayKey();
+    const log = this.driver.get('listen_seconds', {});
+    return Math.floor((log[today] || 0) / 60);
+  }
+
+  // ---- Study Streak ----
+  _recordStudyDay() {
+    const today = this._todayKey();
+    const days = new Set(this.driver.get('study_days', []));
+    days.add(today);
+    this.driver.set('study_days', Array.from(days).sort());
+  }
+
+  getStudyStreak() {
+    const days = this.driver.get('study_days', []);
+    if (!days.length) return { current: 0, totalDays: 0 };
+    const set = new Set(days);
+    let current = 0;
+    const d = new Date();
+    if (!set.has(d.toISOString().slice(0, 10))) {
+      d.setDate(d.getDate() - 1);
+    }
+    while (set.has(d.toISOString().slice(0, 10))) {
+      current++;
+      d.setDate(d.getDate() - 1);
+    }
+    return { current, totalDays: days.length };
+  }
+
+  // ---- Keyword & Paraphrase Table (Mashq Daftari) ----
+  getAllKeywords() {
+    return this.driver.get('keywords', []);
+  }
+
+  getActivityKeywords(activityId) {
+    return this.getAllKeywords().filter((k) => k.activityId === activityId);
+  }
+
+  addKeyword(entry) {
+    const all = this.getAllKeywords();
+    const item = {
+      id: 'kw_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+      activityId: entry.activityId || 'general',
+      unitId: entry.unitId || 'general',
+      activityLabel: entry.activityLabel || '',
+      questionWord: (entry.questionWord || '').trim(),
+      heardWord: (entry.heardWord || '').trim(),
+      audioPhrase: (entry.audioPhrase || '').trim(),
+      meaning: (entry.meaning || '').trim(),
+      category: entry.category || 'Synonym',
+      createdAt: Date.now(),
+    };
+    all.unshift(item);
+    this.driver.set('keywords', all);
+    this._emit('keywords');
+    return item;
+  }
+
+  updateKeyword(id, patch) {
+    const all = this.getAllKeywords();
+    const idx = all.findIndex((k) => k.id === id);
+    if (idx === -1) return null;
+    all[idx] = { ...all[idx], ...patch, updatedAt: Date.now() };
+    this.driver.set('keywords', all);
+    this._emit('keywords');
+    return all[idx];
+  }
+
+  deleteKeyword(id) {
+    const all = this.getAllKeywords().filter((k) => k.id !== id);
+    this.driver.set('keywords', all);
+    this._emit('keywords');
+  }
+
+  // ---- Highlights & Notes ----
+  getHighlights(activityId) {
+    const all = this.driver.get('highlights', {});
+    return all[activityId] || [];
+  }
+
+  addHighlight(activityId, hl) {
+    const all = this.driver.get('highlights', {});
+    const list = all[activityId] || [];
+    const item = {
+      id: 'hl_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+      scope: hl.scope || 'questions',
+      text: hl.text,
+      color: hl.color || 'yellow',
+      note: hl.note || '',
+      createdAt: Date.now(),
+    };
+    list.push(item);
+    all[activityId] = list;
+    this.driver.set('highlights', all);
+    this._emit('highlights');
+    return item;
+  }
+
+  updateHighlightNote(activityId, hlId, note) {
+    const all = this.driver.get('highlights', {});
+    const list = all[activityId] || [];
+    const target = list.find((h) => h.id === hlId);
+    if (target) {
+      target.note = note;
+      all[activityId] = list;
+      this.driver.set('highlights', all);
+      this._emit('highlights');
+    }
+  }
+
+  removeHighlight(activityId, hlId) {
+    const all = this.driver.get('highlights', {});
+    all[activityId] = (all[activityId] || []).filter((h) => h.id !== hlId);
+    this.driver.set('highlights', all);
+    this._emit('highlights');
+  }
+
+  clearActivityHighlights(activityId) {
+    const all = this.driver.get('highlights', {});
+    all[activityId] = [];
+    this.driver.set('highlights', all);
+    this._emit('highlights');
+  }
+
+  // ---- Full Backup / Restore ----
+  exportFullBackup() {
+    return {
+      schemaVersion: 2,
+      exportedAt: new Date().toISOString(),
+      account: authService.getCurrentUser()?.identifier || 'guest',
+      prefs: this.getPrefs(),
+      attempts: this.getAllAttempts(),
+      keywords: this.getAllKeywords(),
+      highlights: this.driver.get('highlights', {}),
+      studyDays: this.driver.get('study_days', []),
+      dailySessions: this.driver.get('daily_sessions', {}),
+    };
+  }
+
+  importFullBackup(payload) {
+    if (!payload || typeof payload !== 'object') throw new Error('Invalid backup file');
+    if (payload.prefs) this.driver.set('prefs', payload.prefs, true);
+    if (payload.attempts) this.driver.set('attempts', payload.attempts);
+    if (Array.isArray(payload.keywords)) this.driver.set('keywords', payload.keywords);
+    if (payload.highlights) this.driver.set('highlights', payload.highlights);
+    if (Array.isArray(payload.studyDays)) this.driver.set('study_days', payload.studyDays);
+    if (payload.dailySessions) this.driver.set('daily_sessions', payload.dailySessions);
+    this._emit('backup_imported');
+  }
+}
+
+export const storage = new StorageRepository();

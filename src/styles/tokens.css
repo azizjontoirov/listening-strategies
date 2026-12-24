@@ -1,0 +1,195 @@
+/* ==========================================================================
+   Listening Strategies · Acoustic Lab — Design Tokens & Official CD-IELTS Contrast Modes
+   ========================================================================== */
+
+:root {
+  /* Core Studio Surfaces (Warm Archival Ivory + Obsidian Audio Deck) */
+  --bg-canvas: #f5f1e8;
+  --bg-dot: rgba(20, 24, 31, 0.055);
+  --surface: #fffdf9;
+  --surface-elevated: #ffffff;
+  --surface-muted: #efe9dc;
+  --surface-deck: #14181f;
+  --surface-deck-soft: #1e2430;
+
+  /* Ink & Typography */
+  --ink: #14181f;
+  --ink-secondary: #4a5362;
+  --ink-muted: #768091;
+  --ink-on-deck: #f6f3ec;
+  --ink-on-deck-muted: #9aa4b4;
+
+  /* Signature Acoustic Accents */
+  --accent: #e85d2a;
+  --accent-hover: #cf4b1b;
+  --accent-soft: rgba(232, 93, 42, 0.12);
+  --teal: #0d9488;
+  --teal-soft: rgba(13, 148, 136, 0.12);
+  --indigo: #2d4a9e;
+  --indigo-soft: rgba(45, 74, 158, 0.11);
+  --amber: #d97706;
+  --amber-soft: rgba(217, 119, 6, 0.14);
+  --rose: #e11d48;
+  --rose-soft: rgba(225, 29, 72, 0.12);
+
+  /* Borders & Shadows */
+  --border: #e3dccd;
+  --border-strong: #cfc6b4;
+  --shadow-sm: 0 2px 8px rgba(20, 24, 31, 0.05);
+  --shadow-md: 0 10px 28px rgba(20, 24, 31, 0.08);
+  --shadow-lg: 0 20px 50px rgba(20, 24, 31, 0.14);
+  --shadow-deck: 0 16px 40px rgba(10, 14, 22, 0.28);
+
+  /* Highlighter Colors */
+  --hl-yellow: #fef08a;
+  --hl-coral: #fecdd3;
+  --hl-mint: #bbf7d0;
+
+  /* Radii & Spacing */
+  --r-sm: 8px;
+  --r-md: 14px;
+  --r-lg: 20px;
+  --r-xl: 28px;
+  --r-pill: 999px;
+
+  /* Typography */
+  --font-display: 'Syne', 'Plus Jakarta Sans', system-ui, sans-serif;
+  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  --base-size: 15.5px;
+
+  /* Layout */
+  --nav-height: 66px;
+  --container-max: 1260px;
+}
+
+/* Font scale presets (CD-IELTS A- / A / A+) */
+body[data-font="sm"] { --base-size: 14px; }
+body[data-font="md"] { --base-size: 15.5px; }
+body[data-font="lg"] { --base-size: 18px; }
+
+/* Warm Low-Fatigue Eye-Care Night Studio Theme */
+body[data-theme="eyecare"][data-contrast="standard"] {
+  --bg-canvas: #14171d;
+  --bg-dot: rgba(245, 241, 232, 0.045);
+  --surface: #1b2029;
+  --surface-elevated: #212733;
+  --surface-muted: #28303f;
+  --surface-deck: #0c0f14;
+  --surface-deck-soft: #171c26;
+  --ink: #ece7dc;
+  --ink-secondary: #b9c1cf;
+  --ink-muted: #8c96a8;
+  --border: #30394a;
+  --border-strong: #465269;
+  --accent: #f06d3d;
+  --accent-soft: rgba(240, 109, 61, 0.18);
+  --teal: #2dd4bf;
+  --teal-soft: rgba(45, 212, 191, 0.15);
+  --indigo: #818cf8;
+  --indigo-soft: rgba(129, 140, 248, 0.16);
+  --hl-yellow: rgba(250, 204, 21, 0.32);
+  --hl-coral: rgba(251, 113, 133, 0.32);
+  --hl-mint: rgba(52, 211, 153, 0.28);
+}
+body[data-theme="eyecare"][data-contrast="standard"] .top-nav {
+  background: rgba(20, 23, 29, 0.9);
+}
+body[data-theme="eyecare"][data-contrast="standard"] .hero-studio {
+  background: linear-gradient(135deg, #1b2029 0%, #232a37 100%);
+}
+body[data-theme="eyecare"][data-contrast="standard"] .ielts-table tr:nth-child(even) td {
+  background: rgba(255, 255, 255, 0.025);
+}
+
+/* Official CD-IELTS High-Contrast Accessibility Presets */
+body[data-contrast="black-yellow"] {
+  --bg-canvas: #fff7c2;
+  --bg-dot: rgba(0, 0, 0, 0.05);
+  --surface: #fffbe0;
+  --surface-elevated: #fffde8;
+  --surface-muted: #f5e99a;
+  --ink: #09090b;
+  --ink-secondary: #1c1917;
+  --ink-muted: #3f3f46;
+  --border: #bfa845;
+  --border-strong: #856f16;
+  --hl-yellow: #fde047;
+}
+
+body[data-contrast="yellow-black"] {
+  --bg-canvas: #0b0d12;
+  --bg-dot: rgba(254, 240, 138, 0.06);
+  --surface: #141821;
+  --surface-elevated: #1b202c;
+  --surface-muted: #222938;
+  --surface-deck: #05070a;
+  --surface-deck-soft: #121722;
+  --ink: #fef08a;
+  --ink-secondary: #fde68a;
+  --ink-muted: #d6c575;
+  --border: #3a3f4e;
+  --border-strong: #646c80;
+  --accent: #fb923c;
+  --accent-soft: rgba(251, 146, 60, 0.18);
+  --teal: #2dd4bf;
+  --teal-soft: rgba(45, 212, 191, 0.16);
+  --indigo: #93c5fd;
+  --indigo-soft: rgba(147, 197, 253, 0.16);
+  --hl-yellow: #854d0e;
+  --hl-coral: #881337;
+  --hl-mint: #065f46;
+}
+
+/* Global Reset */
+*, *::before, *::after { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+  background-color: var(--bg-canvas);
+  background-image: radial-gradient(var(--bg-dot) 1.2px, transparent 1.2px);
+  background-size: 22px 22px;
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: var(--base-size);
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+a { color: inherit; text-decoration: none; }
+button, input, select, textarea { font-family: inherit; font-size: inherit; color: inherit; }
+button { cursor: pointer; }
+img { max-width: 100%; display: block; }
+
+.mono { font-family: var(--font-mono); }
+.muted { color: var(--ink-muted); }
+.hidden { display: none !important; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); }
+
+/* Boot splash */
+.boot-splash {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  color: var(--ink-secondary);
+  font-weight: 600;
+}
+.boot-eq { display: flex; gap: 6px; align-items: flex-end; height: 36px; }
+.boot-eq span {
+  width: 6px; border-radius: 99px; background: var(--accent);
+  animation: eqPulse 0.9s ease-in-out infinite alternate;
+}
+.boot-eq span:nth-child(2) { animation-delay: 0.15s; background: var(--teal); }
+.boot-eq span:nth-child(3) { animation-delay: 0.3s; background: var(--indigo); }
+.boot-eq span:nth-child(4) { animation-delay: 0.45s; background: var(--teal); }
+.boot-eq span:nth-child(5) { animation-delay: 0.6s; }
+
+@keyframes eqPulse {
+  from { height: 10px; opacity: 0.55; }
+  to { height: 34px; opacity: 1; }
+}
