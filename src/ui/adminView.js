@@ -78,6 +78,7 @@ export function renderAdminView({ onNavigate, onToast }) {
     const users = dash.users || [];
     const issuedKeys = dash.keys || [];
     const pay = authService.getPaymentSettings();
+    const [card1 = '', card2 = ''] = String(pay.cardNumber || '').split('|').map((s) => s.trim());
 
     const proUsersCount = users.filter((u) => authService.isPro(u)).length;
     const freeUsersCount = users.length - proUsersCount;
@@ -235,16 +236,20 @@ export function renderAdminView({ onNavigate, onToast }) {
             <input type="text" name="telegramHandle" class="ielts-input" value="${esc(pay.telegramHandle)}" />
           </label>
           <label class="auth-field">
-            <span>Card Number (Uzcard / Humo)</span>
-            <input type="text" name="cardNumber" class="ielts-input mono" value="${esc(pay.cardNumber)}" />
-          </label>
-          <label class="auth-field">
             <span>Card Holder Name</span>
             <input type="text" name="cardHolder" class="ielts-input" value="${esc(pay.cardHolder)}" />
           </label>
           <label class="auth-field">
-            <span>New Owner PIN (optional)</span>
-            <input type="password" name="newPin" class="ielts-input mono" placeholder="Leave blank to keep current PIN" />
+            <span>Card 1 (Humo / Uzcard)</span>
+            <input type="text" name="card1" class="ielts-input mono" value="${esc(card1)}" placeholder="9860 0000 0000 0000" />
+          </label>
+          <label class="auth-field">
+            <span>Card 2 (Optional — Uzcard / Humo)</span>
+            <input type="text" name="card2" class="ielts-input mono" value="${esc(card2)}" placeholder="8600 0000 0000 0000" />
+          </label>
+          <label class="auth-field">
+            <span>New Owner PIN (optional — leave blank to keep current)</span>
+            <input type="password" name="newPin" class="ielts-input mono" placeholder="Only fill if changing Admin PIN" />
           </label>
           <label class="auth-field" style="grid-column:1/-1">
             <span>Payment Instructions (shown in Upgrade Modal)</span>
@@ -331,10 +336,13 @@ export function renderAdminView({ onNavigate, onToast }) {
       e.preventDefault();
       const fd = new FormData(e.target);
       const np = String(fd.get('newPin') || '').replace(/\s+/g, '');
+      const c1 = String(fd.get('card1') || '').trim();
+      const c2 = String(fd.get('card2') || '').trim();
+      const combinedCards = [c1, c2].filter(Boolean).join(' | ');
       try {
         await authService.adminSaveSettings(unlockedPin, {
           telegramHandle: fd.get('telegramHandle'),
-          cardNumber: fd.get('cardNumber'),
+          cardNumber: combinedCards,
           cardHolder: fd.get('cardHolder'),
           instructions: fd.get('instructions'),
         }, np);

@@ -14,8 +14,8 @@ import { renderUnitView } from './ui/unitView.js?v=11';
 import { renderActivityView } from './ui/activityView.js?v=11';
 import { renderNotebookView } from './ui/notebookView.js?v=11';
 import { renderMasteryView } from './ui/masteryView.js?v=11';
-import { renderAdminView } from './ui/adminView.js?v=13';
-import { openAccountModal } from './ui/accountModal.js?v=13';
+import { renderAdminView } from './ui/adminView.js?v=14';
+import { openAccountModal } from './ui/accountModal.js?v=14';
 
 const appRoot = document.getElementById('app');
 const toastRoot = document.getElementById('toast-root');

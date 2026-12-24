@@ -164,9 +164,15 @@ export function openAccountModal({ defaultTab = 'login', lockedContext = null, o
                   <span class="social-brand-ico">${icons.telegram}</span>
                   <span>Telegram:</span> <strong>${esc(pay.telegramHandle)}</strong>
                 </a>
-                <div class="pay-detail-pill">
-                  <span>Card / Payme / Click:</span> <strong class="mono">${esc(pay.cardNumber)}</strong> (${esc(pay.cardHolder)})
-                </div>
+                ${String(pay.cardNumber || '').split('|').map((c) => c.trim()).filter(Boolean).map((card, cIdx) => `
+                  <div class="pay-detail-pill" style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+                    <div style="min-width:0">
+                      <span class="muted" style="font-size:0.74rem">${cIdx === 0 ? 'Card 1' : 'Card 2'} (${esc(pay.cardHolder)}):</span>
+                      <div class="mono" style="font-weight:800;font-size:0.86rem">${esc(card)}</div>
+                    </div>
+                    <button type="button" class="btn btn-secondary btn-sm" data-copy-card="${esc(card.replace(/\s+/g, ''))}">Copy</button>
+                  </div>
+                `).join('')}
               </div>
 
               <div class="pay-step-col">
@@ -267,6 +273,16 @@ export function openAccountModal({ defaultTab = 'login', lockedContext = null, o
       onToast?.('Signed out safely.');
       closeAccountModal();
       onSuccess?.();
+    });
+
+    overlay.querySelectorAll('[data-copy-card]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const digits = btn.dataset.copyCard;
+        navigator.clipboard?.writeText(digits);
+        btn.textContent = 'Copied ✓';
+        onToast?.('Karta raqami nusxalandi!');
+        setTimeout(() => { btn.textContent = 'Copy'; }, 1800);
+      });
     });
 
     overlay.querySelector('#form-redeem-key')?.addEventListener('submit', async (e) => {
