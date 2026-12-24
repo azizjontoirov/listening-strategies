@@ -143,7 +143,7 @@ export function renderAdminView({ onNavigate, onToast }) {
             </label>
             <label class="auth-field">
               <span>Student Note (optional)</span>
-              <input type="text" name="note" class="ielts-input" placeholder="e.g. Sardor — paid 69 000 via Click" />
+              <input type="text" name="note" class="ielts-input" placeholder="Optional note" />
             </label>
             <button type="submit" class="btn btn-primary">Generate Activation Key</button>
           </form>

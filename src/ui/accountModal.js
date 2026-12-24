@@ -91,7 +91,7 @@ export function openAccountModal({ defaultTab = 'login', lockedContext = null, o
             <form id="form-login" class="auth-form">
               <label class="auth-field">
                 <span>Email, Phone, or Username</span>
-                <input type="text" name="identifier" class="ielts-input" placeholder="e.g. aziz@example.com or +99890..." required autocomplete="username" />
+                <input type="text" name="identifier" class="ielts-input" placeholder="Enter your email or username" required autocomplete="username" />
               </label>
               <label class="auth-field">
                 <span>Password</span>
@@ -111,11 +111,11 @@ export function openAccountModal({ defaultTab = 'login', lockedContext = null, o
             <form id="form-register" class="auth-form">
               <label class="auth-field">
                 <span>Full Name</span>
-                <input type="text" name="name" class="ielts-input" placeholder="e.g. Azizbek Karimov" required />
+                <input type="text" name="name" class="ielts-input" placeholder="Enter your full name" required />
               </label>
               <label class="auth-field">
                 <span>Email, Phone, or Username</span>
-                <input type="text" name="identifier" class="ielts-input" placeholder="e.g. aziz@example.com" required autocomplete="username" />
+                <input type="text" name="identifier" class="ielts-input" placeholder="Enter your email or username" required autocomplete="username" />
               </label>
               <label class="auth-field">
                 <span>Create Password</span>
