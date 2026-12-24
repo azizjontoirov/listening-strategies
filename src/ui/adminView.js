@@ -10,7 +10,7 @@
 
 import { icons } from './icons.js?v=9';
 import { esc } from './homeView.js?v=10';
-import { authService, PLANS, PLAN_CATALOG } from '../services/authService.js?v=17';
+import { authService, PLANS, PLAN_CATALOG } from '../services/authService.js?v=18';
 
 export function renderAdminView({ onNavigate, onToast }) {
   let unlockedPin = '';
@@ -231,13 +231,36 @@ export function renderAdminView({ onNavigate, onToast }) {
         </div>
       </section>
 
-      <!-- 4. Live Pricing & Promo Code Control -->
+      <!-- 4. Live Pricing, Open-Access Toggle & Promo Code Control -->
       <section class="visual-card" style="margin-top:18px">
         <div class="visual-caption">
-          <span>Live Pricing &amp; Promo Code (Narxlar va Chegirma)</span>
+          <span>Live Pricing, Access Mode &amp; Promo Code (Narxlar va Rejim)</span>
           <span class="mono muted">${isCloud ? 'Updates live for all students immediately' : 'Local browser only'}</span>
         </div>
+        <div class="pay-detail-pill" style="margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border-color:${pricing.openBetaEnabled ? 'var(--teal)' : 'var(--border)'}">
+          <div>
+            <div style="font-weight:800;font-size:0.92rem;color:${pricing.openBetaEnabled ? 'var(--teal)' : 'var(--ink)'}">
+              ${pricing.openBetaEnabled
+                ? '🎉 OPEN BETA AKSIYASI YOQIQ: Ro‘yxatdan o‘tgan barcha o‘quvchilar uchun hamma 125 ta mashq BEPUL'
+                : '🔒 PAID PRO MODE: Har bir Unit’da 3 tasi tekin, qolgani Pro kalit bilan ochiladi'}
+            </div>
+            <div class="muted" style="font-size:0.78rem;margin-top:2px">
+              1 bosishda Open Beta aksiyasini yoqib/o‘chirishingiz mumkin (o‘chirishingiz bilan darhol pullik Pro rejimiga qaytadi).
+            </div>
+          </div>
+          <button type="button" class="btn ${pricing.openBetaEnabled ? 'btn-secondary' : 'btn-teal'} btn-sm" id="btn-toggle-free-all">
+            ${pricing.openBetaEnabled ? '🔒 Open Beta’ni tugatish (Pro rejimi)' : '🎉 Open Beta’ni yoqish (Hammasi BEPUL)'}
+          </button>
+        </div>
         <form id="admin-pricing-form" class="admin-grid">
+          <label class="auth-field">
+            <span>Open Beta tugash sanasi (ixtiyoriy)</span>
+            <input type="date" name="openBetaUntil" class="ielts-input mono" value="${esc(pricing.openBetaUntil || '')}" />
+          </label>
+          <label class="auth-field" style="grid-column:span 2">
+            <span>Open Beta yuqori banner matni (sayt tepasida chiqadi)</span>
+            <input type="text" name="openBetaBanner" class="ielts-input" value="${esc(pricing.openBetaBanner || '')}" />
+          </label>
           <label class="auth-field">
             <span>1 Oylik Pro (so‘m)</span>
             <input type="number" name="monthlyUzs" class="ielts-input mono" min="0" step="1000" value="${esc(pricing.monthlyUzs)}" required />
@@ -384,20 +407,40 @@ export function renderAdminView({ onNavigate, onToast }) {
       });
     });
 
+    wrap.querySelector('#btn-toggle-free-all')?.addEventListener('click', async () => {
+      const cur = authService.getPricingConfig();
+      const nextVal = !cur.openBetaEnabled;
+      try {
+        await authService.adminSaveSettings(unlockedPin, {
+          pricing: { ...cur, openBetaEnabled: nextVal, freeAccessAll: false },
+        });
+        onToast?.(nextVal
+          ? '🎉 Open Beta yoqildi! Ro‘yxatdan o‘tgan hammaga 125 ta dars BEPUL ochildi.'
+          : '🔒 Open Beta tugatildi — pullik Pro rejimi qayta yoqildi (har Unit’da 3 tasi tekin).');
+        draw();
+      } catch (err) {
+        onToast?.(err.message);
+      }
+    });
+
     wrap.querySelector('#admin-pricing-form')?.addEventListener('submit', async (e) => {
       e.preventDefault();
       const fd = new FormData(e.target);
+      const curPricing = authService.getPricingConfig();
       const nextPricing = {
+        ...curPricing,
         monthlyUzs: Math.max(0, Math.round(Number(fd.get('monthlyUzs')) || 0)),
         quarterlyUzs: Math.max(0, Math.round(Number(fd.get('quarterlyUzs')) || 0)),
         lifetimeUzs: Math.max(0, Math.round(Number(fd.get('lifetimeUzs')) || 0)),
         promoCode: String(fd.get('promoCode') || '').trim().toUpperCase(),
         promoPercent: Math.min(90, Math.max(0, Math.round(Number(fd.get('promoPercent')) || 0))),
         promoLabel: String(fd.get('promoLabel') || '').trim(),
+        openBetaUntil: String(fd.get('openBetaUntil') || '').trim(),
+        openBetaBanner: String(fd.get('openBetaBanner') || '').trim(),
       };
       try {
         await authService.adminSaveSettings(unlockedPin, { pricing: nextPricing });
-        onToast?.('Yangi narxlar va promokod saqlandi! Foydalanuvchilarga darhol ko‘rinadi.');
+        onToast?.('Open Beta, narxlar va promokod saqlandi! Barcha foydalanuvchilarga darhol ko‘rinadi.');
         draw();
       } catch (err) {
         onToast?.(err.message);

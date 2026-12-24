@@ -5,8 +5,8 @@
  */
 
 import { icons } from './icons.js?v=7';
-import { storage } from '../services/storage.js?v=17';
-import { entitlements } from '../services/entitlements.js?v=17';
+import { storage } from '../services/storage.js?v=18';
+import { entitlements } from '../services/entitlements.js?v=18';
 import { calculateIeltsBand } from '../engine/grading.js';
 import { getBookStats, getUnitProgress } from '../data/index.js';
 

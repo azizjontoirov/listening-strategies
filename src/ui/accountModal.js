@@ -4,7 +4,7 @@
 
 import { icons } from './icons.js?v=12';
 import { esc } from './homeView.js';
-import { authService, PLAN_CATALOG, formatProKeyInput } from '../services/authService.js?v=17';
+import { authService, PLAN_CATALOG, formatProKeyInput } from '../services/authService.js?v=18';
 
 let activeOverlay = null;
 

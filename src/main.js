@@ -4,18 +4,18 @@
  */
 
 import { ALL_UNITS, findUnit, findActivity } from './data/index.js?v=9';
-import { storage } from './services/storage.js?v=17';
-import { authService } from './services/authService.js?v=17';
-import { entitlements } from './services/entitlements.js?v=17';
+import { storage } from './services/storage.js?v=18';
+import { authService } from './services/authService.js?v=18';
+import { entitlements } from './services/entitlements.js?v=18';
 import { extractActivityQuestions } from './engine/grading.js';
 import { icons } from './ui/icons.js?v=12';
-import { renderHomeView, esc } from './ui/homeView.js?v=17';
-import { renderUnitView } from './ui/unitView.js?v=17';
-import { renderActivityView } from './ui/activityView.js?v=17';
-import { renderNotebookView } from './ui/notebookView.js?v=17';
-import { renderMasteryView } from './ui/masteryView.js?v=17';
-import { renderAdminView } from './ui/adminView.js?v=17';
-import { openAccountModal } from './ui/accountModal.js?v=17';
+import { renderHomeView, esc } from './ui/homeView.js?v=18';
+import { renderUnitView } from './ui/unitView.js?v=18';
+import { renderActivityView } from './ui/activityView.js?v=18';
+import { renderNotebookView } from './ui/notebookView.js?v=18';
+import { renderMasteryView } from './ui/masteryView.js?v=18';
+import { renderAdminView } from './ui/adminView.js?v=18';
+import { openAccountModal } from './ui/accountModal.js?v=18';
 
 const appRoot = document.getElementById('app');
 const toastRoot = document.getElementById('toast-root');
@@ -78,6 +78,7 @@ function handleOpenAccount(defaultTab = 'login', lockedContext = null, prefillKe
 
 function renderLockedActivityGate(unit, activity) {
   const qCount = extractActivityQuestions(activity).length;
+  const openBeta = entitlements.isOpenBeta();
   const el = document.createElement('div');
   el.innerHTML = `
     <div style="margin-bottom:12px">
@@ -86,29 +87,36 @@ function renderLockedActivityGate(unit, activity) {
       </button>
     </div>
     <section class="locked-gate-card">
-      <div class="locked-gate-icon">${icons.lock}</div>
+      <div class="locked-gate-icon">${openBeta ? icons.sparkles : icons.lock}</div>
       <div class="mono" style="font-size:0.76rem;font-weight:800;color:var(--accent);letter-spacing:0.08em">
-        UNIT ${unit.number} · ${unit.isPracticeTestUnit ? esc(activity.num) : `ACTIVITY ${esc(activity.num)}`} · PRO STUDIO
+        UNIT ${unit.number} · ${unit.isPracticeTestUnit ? esc(activity.num) : `ACTIVITY ${esc(activity.num)}`} · ${openBeta ? 'OPEN BETA FREE ACCESS' : 'PRO STUDIO'}
       </div>
       <h1 style="font-family:var(--font-display);font-size:1.5rem;margin:8px 0 8px">${esc(activity.title)}</h1>
       <p class="muted" style="margin:0 0 18px;font-size:0.92rem">
         ${esc(activity.skillTag || unit.title)} · <strong>${qCount} questions</strong>${activity.duration ? ` · HD MP3 (${esc(activity.duration)})` : ''}
       </p>
       <p style="font-size:0.9rem;color:var(--ink-secondary);margin:0 0 22px">
-        The first <strong>3 listenings</strong> in every Unit are open for free. Sign in to your personal account and activate Pro to unlock all 125 exercises &amp; 4 Mock Exams.
+        ${openBeta
+          ? '🎉 <strong>Ochilish aksiyasi (Open Beta):</strong> Shaxsiy bepul akkauntingizni oching — barcha <strong>125 ta mashq va 4 ta Mock Exam</strong> siz uchun mutlaqo <strong>BEPUL</strong> ochiladi!'
+          : 'The first <strong>3 listenings</strong> in every Unit are open for free. Sign in to your personal account and activate Pro to unlock all 125 exercises &amp; 4 Mock Exams.'
+        }
       </p>
       <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
-        <button type="button" class="btn btn-primary" id="gate-unlock-btn">${icons.lock}<span>Unlock Pro / Activate Key</span></button>
+        <button type="button" class="btn btn-primary" id="gate-unlock-btn">${openBeta ? icons.sparkles : icons.lock}<span>${openBeta ? 'Bepul akkaunt ochish / Kirish' : 'Unlock Pro / Activate Key'}</span></button>
         <button type="button" class="btn btn-secondary" id="gate-try-free-btn">Try Free Activity 1</button>
       </div>
     </section>
   `;
   el.querySelector('#gate-back-unit')?.addEventListener('click', () => navigate(`unit/${unit.id}`));
   el.querySelector('#gate-unlock-btn')?.addEventListener('click', () => {
-    handleOpenAccount('upgrade', {
-      unitTitle: `Unit ${unit.number} · ${unit.shortTitle || unit.title}`,
-      actNum: activity.num,
-    });
+    if (openBeta) {
+      handleOpenAccount('register');
+    } else {
+      handleOpenAccount('upgrade', {
+        unitTitle: `Unit ${unit.number} · ${unit.shortTitle || unit.title}`,
+        actNum: activity.num,
+      });
+    }
   });
   el.querySelector('#gate-try-free-btn')?.addEventListener('click', () => {
     const first = unit.activities[0];
@@ -170,6 +178,18 @@ function renderShell(route) {
       <div class="scroll-progress-bar" id="scroll-progress-bar"></div>
     </header>
 
+    ${entitlements.isOpenBeta() && route.name !== 'admin' && route.name !== 'activity' ? `
+      <div style="background:linear-gradient(90deg,var(--teal-soft),var(--accent-soft));border-bottom:1px solid var(--border);padding:8px 16px">
+        <div style="max-width:1180px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:0.84rem">
+          <span style="font-weight:700;color:var(--ink)">${esc(authService.getPricingConfig().openBetaBanner || '🎉 Ochilish aksiyasi (Open Beta): Ro‘yxatdan o‘tgan barcha o‘quvchilar uchun hamma 125 ta Pro mashq BEPUL!')}</span>
+          ${user
+            ? `<span class="mono" style="font-size:0.74rem;font-weight:800;color:var(--teal);background:var(--surface);padding:3px 10px;border-radius:999px;border:1px solid var(--teal)">✓ Barcha 125 ta dars ochiq</span>`
+            : `<button type="button" class="btn btn-primary btn-sm" id="btn-beta-signup" style="padding:5px 12px;font-size:0.78rem">Bepul ro‘yxatdan o‘tish →</button>`
+          }
+        </div>
+      </div>
+    ` : ''}
+
     <main id="view-outlet" class="page-shell"></main>
 
     <!-- Mobile Bottom Navigation -->
@@ -206,6 +226,9 @@ function renderApp() {
   });
   appRoot.querySelector('#btn-nav-account')?.addEventListener('click', () => {
     handleOpenAccount('login');
+  });
+  appRoot.querySelector('#btn-beta-signup')?.addEventListener('click', () => {
+    handleOpenAccount('register');
   });
   appRoot.querySelector('#btn-theme-toggle')?.addEventListener('click', () => {
     const nextTheme = storage.getPrefs().theme === 'eyecare' ? 'light' : 'eyecare';

@@ -29,6 +29,10 @@ export const DEFAULT_PRICING = {
   promoCode: '',
   promoPercent: 0,
   promoLabel: '',
+  freeAccessAll: false,
+  openBetaEnabled: true,
+  openBetaUntil: '',
+  openBetaBanner: '🎉 Ochilish aksiyasi (Open Beta): 1 oy davomida ro‘yxatdan o‘tgan barcha o‘quvchilar uchun hamma 125 ta Pro mashq BEPUL!',
 };
 
 export function formatUzs(amount) {
@@ -488,6 +492,16 @@ class AuthService {
 
   getPricingConfig() {
     return this.getPaymentSettings().pricing || { ...DEFAULT_PRICING };
+  }
+
+  isOpenBetaActive() {
+    const cfg = this.getPricingConfig();
+    if (!cfg.openBetaEnabled && !cfg.freeAccessAll) return false;
+    if (cfg.openBetaUntil) {
+      const endTs = new Date(`${cfg.openBetaUntil}T23:59:59`).getTime();
+      if (!Number.isNaN(endTs) && Date.now() > endTs) return false;
+    }
+    return true;
   }
 
   getLivePlans(appliedPromoCode = '') {

@@ -6,7 +6,7 @@
  *   with 1-click color swap, inline note save, "+ Keyword", and 1-click Remove!
  */
 
-import { storage } from '../services/storage.js?v=17';
+import { storage } from '../services/storage.js?v=18';
 
 class HighlighterManager {
   constructor() {
