@@ -4,7 +4,7 @@
  * - Activities from #3 onward (activityIndex >= 2) require an active Pro personal account.
  */
 
-import { authService, PLANS } from './authService.js?v=11';
+import { authService, PLANS } from './authService.js?v=15';
 
 export const ENTITLEMENT_CONFIG = {
   OPEN_ACCESS: false,

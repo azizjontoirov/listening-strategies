@@ -130,8 +130,18 @@ export function generateProKey(planId = PLANS.PRO_QUARTERLY) {
   return `LS-${tierCode}-${serial}-${sig}`;
 }
 
+export function formatProKeyInput(raw) {
+  const alnum = String(raw || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 16);
+  const parts = [];
+  if (alnum.length > 0) parts.push(alnum.slice(0, 2));
+  if (alnum.length > 2) parts.push(alnum.slice(2, 4));
+  if (alnum.length > 4) parts.push(alnum.slice(4, 10));
+  if (alnum.length > 10) parts.push(alnum.slice(10, 16));
+  return parts.join('-');
+}
+
 export function verifyProKeyFormat(rawKey) {
-  const clean = String(rawKey || '').trim().toUpperCase().replace(/\s+/g, '');
+  const clean = formatProKeyInput(rawKey);
   const m = clean.match(/^LS-(M1|M3|LT)-([A-Z0-9]{6})-([A-Z0-9]{6})$/);
   if (!m) return { valid: false, error: 'Invalid key format. Expected: LS-M3-XXXXXX-XXXXXX' };
   const [, tierCode, serial, sig] = m;
@@ -375,7 +385,8 @@ class AuthService {
 
     if (this.isCloudMode()) {
       const sb = await getSupabase();
-      const { data, error } = await sb.rpc('redeem_pro_key', { p_key: String(rawKey || '').trim() });
+      const formatted = formatProKeyInput(rawKey);
+      const { data, error } = await sb.rpc('redeem_pro_key', { p_key: formatted });
       if (error) throw new Error(error.message);
       const updated = await this.refreshCloudProfile();
       const plan = PLAN_CATALOG.find((p) => p.id === (data?.plan || updated?.plan)) || PLAN_CATALOG[1];
@@ -531,13 +542,26 @@ class AuthService {
     return true;
   }
 
-  adminDeleteLocalUser(userId) {
+  async adminDeleteUser(pin, userId) {
+    if (this.isCloudMode()) {
+      const sb = await getSupabase();
+      const { error } = await sb.rpc('admin_delete_user', {
+        p_pin: pin,
+        p_user_id: userId,
+      });
+      if (error) throw new Error(error.message);
+      if (this._cloudUser?.id === userId) {
+        await this.logout();
+      }
+      return true;
+    }
     const users = this.getAllUsers().filter((u) => u.id !== userId);
     this._saveUsers(users);
     if (readStore('session_uid', null) === userId) {
       writeStore('session_uid', null);
     }
     this._emit();
+    return true;
   }
 }
 

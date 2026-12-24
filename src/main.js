@@ -4,18 +4,18 @@
  */
 
 import { ALL_UNITS, findUnit, findActivity } from './data/index.js?v=9';
-import { storage } from './services/storage.js?v=11';
-import { authService } from './services/authService.js?v=11';
-import { entitlements } from './services/entitlements.js?v=11';
+import { storage } from './services/storage.js?v=15';
+import { authService } from './services/authService.js?v=15';
+import { entitlements } from './services/entitlements.js?v=15';
 import { extractActivityQuestions } from './engine/grading.js';
 import { icons } from './ui/icons.js?v=12';
-import { renderHomeView, esc } from './ui/homeView.js?v=11';
-import { renderUnitView } from './ui/unitView.js?v=11';
-import { renderActivityView } from './ui/activityView.js?v=11';
-import { renderNotebookView } from './ui/notebookView.js?v=11';
-import { renderMasteryView } from './ui/masteryView.js?v=11';
-import { renderAdminView } from './ui/adminView.js?v=14';
-import { openAccountModal } from './ui/accountModal.js?v=14';
+import { renderHomeView, esc } from './ui/homeView.js?v=15';
+import { renderUnitView } from './ui/unitView.js?v=15';
+import { renderActivityView } from './ui/activityView.js?v=15';
+import { renderNotebookView } from './ui/notebookView.js?v=15';
+import { renderMasteryView } from './ui/masteryView.js?v=15';
+import { renderAdminView } from './ui/adminView.js?v=15';
+import { openAccountModal } from './ui/accountModal.js?v=15';
 
 const appRoot = document.getElementById('app');
 const toastRoot = document.getElementById('toast-root');
@@ -53,6 +53,7 @@ function parseHash() {
   if (parts[0] === 'notebook') return { name: 'notebook' };
   if (parts[0] === 'mastery') return { name: 'mastery' };
   if (parts[0] === 'admin') return { name: 'admin' };
+  if (parts[0] === 'activate' && parts[1]) return { name: 'activate', key: parts[1] };
   return { name: 'home' };
 }
 
@@ -65,10 +66,11 @@ function navigate(routePath) {
   }
 }
 
-function handleOpenAccount(defaultTab = 'login', lockedContext = null) {
+function handleOpenAccount(defaultTab = 'login', lockedContext = null, prefillKey = '') {
   openAccountModal({
     defaultTab,
     lockedContext,
+    prefillKey,
     onSuccess: () => renderApp(),
     onToast: showToast,
   });
@@ -248,6 +250,9 @@ function renderApp() {
     outlet.appendChild(renderMasteryView(ctx));
   } else if (route.name === 'admin') {
     outlet.appendChild(renderAdminView(ctx));
+  } else if (route.name === 'activate') {
+    outlet.appendChild(renderHomeView(ALL_UNITS, ctx));
+    setTimeout(() => handleOpenAccount('upgrade', null, route.key), 50);
   } else {
     outlet.appendChild(renderHomeView(ALL_UNITS, ctx));
   }

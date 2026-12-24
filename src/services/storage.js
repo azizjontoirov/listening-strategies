@@ -3,7 +3,7 @@
  * Uses LocalStorageDriver now; swap driver with Supabase/Firebase later without touching UI code.
  */
 
-import { authService } from './authService.js?v=11';
+import { authService } from './authService.js?v=15';
 import { getSupabase, isSupabaseConfigured } from './supabaseConfig.js?v=11';
 
 const BASE_PREFIX = 'ls_acoustic_v1_';

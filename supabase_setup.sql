@@ -372,12 +372,31 @@ begin
 end;
 $$;
 
+create or replace function public.admin_delete_user(p_pin text, p_user_id uuid)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, auth
+as $$
+begin
+  if not public._check_admin_pin(p_pin) then
+    raise exception 'Invalid Owner PIN';
+  end if;
+
+  -- Deletes auth user (cascades cleanly to public.profiles & public.user_state and invalidates sessions)
+  delete from auth.users where id = p_user_id;
+
+  return jsonb_build_object('ok', true);
+end;
+$$;
+
 -- Grant RPC execution to web clients
 grant execute on function public.sync_my_profile() to authenticated;
 grant execute on function public.redeem_pro_key(text) to authenticated;
 grant execute on function public.admin_verify_pin(text) to anon, authenticated;
 grant execute on function public.admin_list_users(text) to anon, authenticated;
 grant execute on function public.admin_set_user_plan(text, uuid, text) to anon, authenticated;
+grant execute on function public.admin_delete_user(text, uuid) to anon, authenticated;
 grant execute on function public.admin_issue_key(text, text, text, text) to anon, authenticated;
 grant execute on function public.admin_list_keys(text) to anon, authenticated;
 grant execute on function public.admin_update_settings(text, text, text, text, text, text) to anon, authenticated;

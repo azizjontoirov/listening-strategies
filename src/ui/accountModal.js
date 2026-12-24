@@ -4,7 +4,7 @@
 
 import { icons } from './icons.js?v=12';
 import { esc } from './homeView.js';
-import { authService, PLAN_CATALOG } from '../services/authService.js?v=11';
+import { authService, PLAN_CATALOG, formatProKeyInput } from '../services/authService.js?v=15';
 
 let activeOverlay = null;
 
@@ -15,12 +15,13 @@ export function closeAccountModal() {
   }
 }
 
-export function openAccountModal({ defaultTab = 'login', lockedContext = null, onSuccess, onToast } = {}) {
+export function openAccountModal({ defaultTab = 'login', lockedContext = null, prefillKey = '', onSuccess, onToast } = {}) {
   closeAccountModal();
 
   let tab = defaultTab; // 'login' | 'register' | 'upgrade'
   let errorMsg = '';
-  let infoMsg = '';
+  let infoMsg = prefillKey ? 'Pro activation key pre-filled! Sign in (if needed) and click Activate Pro.' : '';
+  const initialKey = prefillKey ? formatProKeyInput(prefillKey) : '';
 
   const overlay = document.createElement('div');
   overlay.className = 'modal-backdrop';
@@ -194,9 +195,13 @@ export function openAccountModal({ defaultTab = 'login', lockedContext = null, o
                   <input
                     type="text"
                     name="proKey"
+                    id="pro-key-input"
                     class="ielts-input mono"
                     style="flex:1;min-width:190px;text-transform:uppercase"
-                    placeholder="LS-M3-XXXXXX-XXXXXX"
+                    placeholder="LS-M3-XXXXXX-XXXXXX (hyphens auto-added)"
+                    value="${esc(initialKey)}"
+                    maxlength="19"
+                    autocomplete="off"
                     required
                   />
                   <button type="submit" class="btn btn-teal btn-sm" ${!user ? 'disabled' : ''}>Activate Pro</button>
@@ -283,6 +288,10 @@ export function openAccountModal({ defaultTab = 'login', lockedContext = null, o
         onToast?.('Karta raqami nusxalandi!');
         setTimeout(() => { btn.textContent = 'Copy'; }, 1800);
       });
+    });
+
+    overlay.querySelector('#pro-key-input')?.addEventListener('input', (e) => {
+      e.target.value = formatProKeyInput(e.target.value);
     });
 
     overlay.querySelector('#form-redeem-key')?.addEventListener('submit', async (e) => {

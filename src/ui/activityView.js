@@ -10,7 +10,7 @@
 
 import { icons } from './icons.js?v=2';
 import { esc } from './homeView.js?v=2';
-import { storage } from '../services/storage.js?v=11';
+import { storage } from '../services/storage.js?v=15';
 import { audioEngine, formatTime } from '../engine/audioEngine.js';
 import { highlighter } from '../engine/highlighter.js?v=2';
 import { extractActivityQuestions, gradeActivity, MISTAKE_META } from '../engine/grading.js';

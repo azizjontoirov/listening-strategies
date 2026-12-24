@@ -10,7 +10,7 @@
 
 import { icons } from './icons.js?v=9';
 import { esc } from './homeView.js?v=10';
-import { authService, PLANS, PLAN_CATALOG } from '../services/authService.js?v=11';
+import { authService, PLANS, PLAN_CATALOG } from '../services/authService.js?v=15';
 
 export function renderAdminView({ onNavigate, onToast }) {
   let unlockedPin = '';
@@ -152,7 +152,10 @@ export function renderAdminView({ onNavigate, onToast }) {
           ${lastGeneratedKey ? `
             <div class="generated-key-box">
               <div class="mono" style="font-size:1.05rem;font-weight:800;letter-spacing:0.05em">${esc(lastGeneratedKey)}</div>
-              <button type="button" class="btn btn-teal btn-sm" id="btn-copy-key">Copy Key</button>
+              <div style="display:flex;gap:6px;flex-wrap:wrap">
+                <button type="button" class="btn btn-teal btn-sm" id="btn-copy-key">Copy Key</button>
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-copy-magic-link" title="Student opens link and key is already filled in!">Copy 1-Click Link</button>
+              </div>
             </div>
           ` : ''}
         </section>
@@ -192,7 +195,7 @@ export function renderAdminView({ onNavigate, onToast }) {
                 <th>Valid Until</th>
                 ${isCloud ? '<th>Activity</th><th>Last Seen</th>' : ''}
                 <th>Remote Control (Grant / Revoke)</th>
-                ${!isCloud ? '<th></th>' : ''}
+                <th>Remove</th>
               </tr>
             </thead>
             <tbody>
@@ -216,12 +219,12 @@ export function renderAdminView({ onNavigate, onToast }) {
                         <option value="${PLANS.PRO_LIFETIME}" ${u.plan === PLANS.PRO_LIFETIME ? 'selected' : ''}>Pro Lifetime</option>
                       </select>
                     </td>
-                    ${!isCloud ? `
-                      <td><button type="button" class="btn btn-ghost btn-sm" data-admin-del="${esc(u.id)}">${icons.trash}</button></td>
-                    ` : ''}
+                    <td>
+                      <button type="button" class="btn btn-ghost btn-sm" style="color:var(--danger)" title="Permanently remove user" data-admin-del="${esc(u.id)}" data-del-name="${esc(u.name || u.identifier)}">${icons.trash}</button>
+                    </td>
                   </tr>
                 `;
-              }).join('') : `<tr><td colspan="7" class="muted" style="text-align:center;padding:20px">No registered accounts yet.</td></tr>`}
+              }).join('') : `<tr><td colspan="8" class="muted" style="text-align:center;padding:20px">No registered accounts yet.</td></tr>`}
             </tbody>
           </table>
         </div>
@@ -303,6 +306,12 @@ export function renderAdminView({ onNavigate, onToast }) {
       navigator.clipboard?.writeText(lastGeneratedKey);
       onToast?.('Copied Pro Key to clipboard!');
     });
+    wrap.querySelector('#btn-copy-magic-link')?.addEventListener('click', () => {
+      const base = window.location.origin + window.location.pathname;
+      const link = `${base}#activate/${lastGeneratedKey}`;
+      navigator.clipboard?.writeText(link);
+      onToast?.('Copied 1-Click Activation Link! Send it to the student on Telegram.');
+    });
     wrap.querySelectorAll('[data-copy-str]').forEach((btn) => {
       btn.addEventListener('click', () => {
         navigator.clipboard?.writeText(btn.dataset.copyStr);
@@ -323,11 +332,15 @@ export function renderAdminView({ onNavigate, onToast }) {
     });
 
     wrap.querySelectorAll('[data-admin-del]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        if (window.confirm('Delete this local account?')) {
-          authService.adminDeleteLocalUser(btn.dataset.adminDel);
-          onToast?.('Account removed.');
-          loadDashboard();
+      btn.addEventListener('click', async () => {
+        const label = btn.dataset.delName || 'this user';
+        if (!window.confirm(`Permanently remove "${label}" from the platform? Their account and saved progress will be deleted.`)) return;
+        try {
+          await authService.adminDeleteUser(unlockedPin, btn.dataset.adminDel);
+          onToast?.(`User "${label}" permanently removed.`);
+          await loadDashboard();
+        } catch (err) {
+          onToast?.(err.message);
         }
       });
     });
