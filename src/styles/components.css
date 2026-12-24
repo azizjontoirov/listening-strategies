@@ -831,13 +831,22 @@ mark.ls-mark.has-note {
 .account-chip-btn {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  padding: 6px 13px;
+  gap: 6px;
+  padding: 6px 12px;
   border-radius: var(--r-pill);
   border: 1px solid var(--border-strong);
   background: var(--surface-elevated);
   font-size: 0.8rem;
   font-weight: 700;
+  white-space: nowrap;
+  max-width: 185px;
+  flex-shrink: 0;
+}
+.account-chip-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 105px;
 }
 .account-chip-btn:hover { background: var(--surface-muted); }
 .account-chip-btn.is-pro {
@@ -845,6 +854,38 @@ mark.ls-mark.has-note {
   color: #fde68a;
   border-color: var(--surface-deck);
 }
+@media (max-width: 720px) {
+  .account-chip-btn { padding: 5px 10px; font-size: 0.74rem; max-width: 126px; }
+  .account-chip-name { max-width: 68px; }
+}
+
+/* Password Input with Eye Toggle */
+.password-field-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.password-field-wrap .ielts-input {
+  width: 100%;
+  padding-right: 42px;
+}
+.pwd-eye-btn {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink-muted);
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+.pwd-eye-btn:hover { color: var(--ink); background: var(--surface-muted); }
+.pwd-eye-btn svg { width: 17px; height: 17px; }
 
 .plan-pill {
   font-family: var(--font-mono);

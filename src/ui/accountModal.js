@@ -2,7 +2,7 @@
  * Personal Account Modal (Sign In / Create Account / Unlock Pro)
  */
 
-import { icons } from './icons.js?v=7';
+import { icons } from './icons.js?v=12';
 import { esc } from './homeView.js';
 import { authService, PLAN_CATALOG } from '../services/authService.js?v=11';
 
@@ -95,7 +95,10 @@ export function openAccountModal({ defaultTab = 'login', lockedContext = null, o
               </label>
               <label class="auth-field">
                 <span>Password</span>
-                <input type="password" name="password" class="ielts-input" placeholder="Enter your password" required autocomplete="current-password" />
+                <div class="password-field-wrap">
+                  <input type="password" name="password" class="ielts-input" placeholder="Enter your password" required autocomplete="current-password" />
+                  <button type="button" class="pwd-eye-btn" data-toggle-pwd aria-label="Show password">${icons.eye}</button>
+                </div>
               </label>
               <button type="submit" class="btn btn-primary" style="width:100%">Sign In</button>
               <p class="muted" style="font-size:0.82rem;text-align:center;margin:6px 0 0">
@@ -116,7 +119,10 @@ export function openAccountModal({ defaultTab = 'login', lockedContext = null, o
               </label>
               <label class="auth-field">
                 <span>Create Password</span>
-                <input type="password" name="password" class="ielts-input" placeholder="At least 6 characters" minlength="6" required autocomplete="new-password" />
+                <div class="password-field-wrap">
+                  <input type="password" name="password" class="ielts-input" placeholder="At least 6 characters" minlength="6" required autocomplete="new-password" />
+                  <button type="button" class="pwd-eye-btn" data-toggle-pwd aria-label="Show password">${icons.eye}</button>
+                </div>
               </label>
               <button type="submit" class="btn btn-primary" style="width:100%">Create Personal Account</button>
               <p class="muted" style="font-size:0.8rem;text-align:center;margin:6px 0 0">
@@ -197,6 +203,16 @@ export function openAccountModal({ defaultTab = 'login', lockedContext = null, o
     `;
 
     overlay.querySelector('#modal-close-btn')?.addEventListener('click', closeAccountModal);
+    overlay.querySelectorAll('[data-toggle-pwd]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const inp = btn.parentElement?.querySelector('input');
+        if (!inp) return;
+        const showing = inp.type === 'text';
+        inp.type = showing ? 'password' : 'text';
+        btn.innerHTML = showing ? icons.eye : icons.eyeOff;
+        btn.setAttribute('aria-label', showing ? 'Show password' : 'Hide password');
+      });
+    });
     overlay.querySelectorAll('[data-mtab]').forEach((btn) => {
       btn.addEventListener('click', () => {
         tab = btn.dataset.mtab;

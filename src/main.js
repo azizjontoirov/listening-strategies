@@ -8,14 +8,14 @@ import { storage } from './services/storage.js?v=11';
 import { authService } from './services/authService.js?v=11';
 import { entitlements } from './services/entitlements.js?v=11';
 import { extractActivityQuestions } from './engine/grading.js';
-import { icons } from './ui/icons.js?v=9';
+import { icons } from './ui/icons.js?v=12';
 import { renderHomeView, esc } from './ui/homeView.js?v=11';
 import { renderUnitView } from './ui/unitView.js?v=11';
 import { renderActivityView } from './ui/activityView.js?v=11';
 import { renderNotebookView } from './ui/notebookView.js?v=11';
 import { renderMasteryView } from './ui/masteryView.js?v=11';
 import { renderAdminView } from './ui/adminView.js?v=11';
-import { openAccountModal } from './ui/accountModal.js?v=11';
+import { openAccountModal } from './ui/accountModal.js?v=12';
 
 const appRoot = document.getElementById('app');
 const toastRoot = document.getElementById('toast-root');
@@ -159,7 +159,7 @@ function renderShell(route) {
           </span>
           <button type="button" class="account-chip-btn ${isPro ? 'is-pro' : ''}" id="btn-nav-account">
             ${user
-              ? `<span>${esc(user.name.split(' ')[0])}</span>${isPro ? '<span>★ PRO</span>' : ''}`
+              ? `<span class="account-chip-name">${esc(user.name.split(' ')[0])}</span>${isPro ? '<span>★</span>' : ''}`
               : `<span>Sign In</span>`
             }
           </button>
