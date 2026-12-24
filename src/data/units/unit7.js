@@ -27,8 +27,8 @@ export const unit7 = {
       num: 'Test 1',
       title: 'Practice Test 1 — Student Union, Welfare & College Finance',
       skillTag: 'Full Mock Exam · 38 Questions',
-      audio: null,
-      duration: null,
+      audio: 'audio/unit-7/u7-t1.mp3',
+      duration: 'Full Test',
       recommendedMinutes: 30,
       instructions:
         'Complete all four sections of Practice Test 1. You will hear conversations and speeches about Student Union services, welfare and emergency loans, Ealing College orientation, and Student Union finances.',
@@ -601,8 +601,8 @@ export const unit7 = {
       num: 'Test 2',
       title: 'Practice Test 2 — Homestay, Napoleon, Ocean Spills & Chocolate',
       skillTag: 'Full Mock Exam · 40 Questions',
-      audio: null,
-      duration: null,
+      audio: 'audio/unit-7/u7-t2.mp3',
+      duration: 'Full Test',
       recommendedMinutes: 30,
       instructions:
         'Complete all four sections of Practice Test 2 covering a Canadian homestay survey, a student presentation on Napoleon, a lecture on unusual ocean spills, and a talk about chocolate.',
@@ -1045,8 +1045,8 @@ export const unit7 = {
       num: 'Test 3',
       title: 'Practice Test 3 — College Housing, Homestay, Social Programme & Travel',
       skillTag: 'Full Mock Exam · 40 Questions',
-      audio: null,
-      duration: null,
+      audio: 'audio/unit-7/u7-t3.mp3',
+      duration: 'Full Test',
       recommendedMinutes: 30,
       instructions:
         'Complete all four sections of Practice Test 3 covering college housing options, a homestay application form, a college social schedule & Stratford trip, and a conference travel conversation.',
@@ -1665,8 +1665,8 @@ export const unit7 = {
       num: 'Test 4',
       title: "Practice Test 4 — London Markets, Women's Conference, Campus Tour & Environment",
       skillTag: 'Full Mock Exam · 40 Questions',
-      audio: null,
-      duration: null,
+      audio: 'audio/unit-7/u7-t4.mp3',
+      duration: 'Full Test',
       recommendedMinutes: 30,
       instructions:
         "Complete all four sections of Practice Test 4 covering London street markets, the UN Fourth World Conference on Women and a campus map tour, university life & facility scores, and a talk on environmental protection.",

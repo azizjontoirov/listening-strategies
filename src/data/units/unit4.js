@@ -1495,8 +1495,8 @@ export const unit4 = {
       num: '9',
       title: 'Ealing College Student & Medical Services',
       skillTag: 'Short Answers, Multi-Select MCQ & A/I/N',
-      audio: null,
-      duration: null,
+      audio: 'audio/unit-4/u4-a09.mp3',
+      duration: '00:02:25',
       recommendedMinutes: 5,
       instructions:
         'You are going to hear a talk about the services in Ealing College. Look at questions 1–10. Now listen to the first part of the talk and answer questions 1–10.',

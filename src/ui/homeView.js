@@ -113,7 +113,7 @@ export function renderHomeView(units, { onNavigate, onOpenAccount }) {
           />
           <div class="hero-photo-pill">
             <span class="hero-mini-eq"><span></span><span></span><span></span><span></span></span>
-            <span>120 MP3 · HD STUDIO</span>
+            <span>${stats.totalAudios} MP3 · HD STUDIO</span>
           </div>
         </div>
       </div>

@@ -3,15 +3,15 @@
  * Warm Eye-Care Theme Toggle & Owner Admin Route (#admin)
  */
 
-import { ALL_UNITS, findUnit, findActivity } from './data/index.js?v=3';
+import { ALL_UNITS, findUnit, findActivity } from './data/index.js?v=9';
 import { storage } from './services/storage.js?v=8';
 import { authService } from './services/authService.js?v=6';
 import { entitlements } from './services/entitlements.js?v=6';
 import { extractActivityQuestions } from './engine/grading.js';
-import { icons } from './ui/icons.js?v=7';
-import { renderHomeView, esc } from './ui/homeView.js?v=8';
+import { icons } from './ui/icons.js?v=9';
+import { renderHomeView, esc } from './ui/homeView.js?v=9';
 import { renderUnitView } from './ui/unitView.js?v=8';
-import { renderActivityView } from './ui/activityView.js?v=8';
+import { renderActivityView } from './ui/activityView.js?v=9';
 import { renderNotebookView } from './ui/notebookView.js?v=8';
 import { renderMasteryView } from './ui/masteryView.js?v=8';
 import { renderAdminView } from './ui/adminView.js?v=6';
@@ -37,6 +37,7 @@ function showToast(message) {
 function applyPrefsToBody() {
   const prefs = storage.getPrefs();
   document.body.dataset.contrast = prefs.contrast || 'standard';
+  document.documentElement.dataset.font = prefs.fontSize || '100';
   document.body.dataset.font = prefs.fontSize || '100';
   document.body.dataset.theme = prefs.theme || 'light';
 }
@@ -150,8 +151,8 @@ function renderShell(route) {
         </nav>
 
         <div class="nav-right">
-          <button type="button" class="btn btn-ghost btn-sm" id="btn-theme-toggle" title="Toggle Warm Eye-Care Night Studio Theme">
-            ${prefs.theme === 'eyecare' ? '☀️' : '🌙'}
+          <button type="button" class="theme-orb-btn" id="btn-theme-toggle" title="Toggle Warm Eye-Care Night Studio Theme">
+            ${prefs.theme === 'eyecare' ? icons.sunNatural : icons.moonNatural}
           </button>
           <span class="streak-pill" title="Active Study Streak">
             🔥 ${streak.current}d
@@ -209,7 +210,7 @@ function renderApp() {
     storage.updatePrefs({ theme: nextTheme });
     applyPrefsToBody();
     const btn = document.getElementById('btn-theme-toggle');
-    if (btn) btn.textContent = nextTheme === 'eyecare' ? '☀️' : '🌙';
+    if (btn) btn.innerHTML = nextTheme === 'eyecare' ? icons.sunNatural : icons.moonNatural;
     showToast(nextTheme === 'eyecare' ? 'Warm Eye-Care Night Studio enabled' : 'Daylight Studio Paper enabled');
   });
 

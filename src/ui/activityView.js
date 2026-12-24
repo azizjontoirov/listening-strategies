@@ -731,6 +731,9 @@ export function renderActivityView(unit, activity, { onNavigate, onToast }) {
     const curPrefs = storage.getPrefs();
     const sections = Array.isArray(activity.sections) ? activity.sections : null;
     const activeBlocks = sections ? (sections[activeSectionIdx]?.blocks || []) : (activity.blocks || []);
+    const visualBlocks = activeBlocks.filter((b) => b && b.type === 'visual');
+    const nonVisualBlocks = activeBlocks.filter((b) => !b || b.type !== 'visual');
+    const useVisualSplit = visualBlocks.length > 0 && nonVisualBlocks.length > 0;
     const st = audioEngine.getState();
 
     wrap.innerHTML = `
@@ -881,7 +884,16 @@ export function renderActivityView(unit, activity, { onNavigate, onToast }) {
             </div>
           </div>
 
-          ${activeBlocks.map(renderBlock).join('')}
+          ${useVisualSplit ? `
+            <div class="visual-split-layout">
+              <div class="visual-sticky-col">
+                ${visualBlocks.map(renderBlock).join('')}
+              </div>
+              <div class="visual-questions-col">
+                ${nonVisualBlocks.map(renderBlock).join('')}
+              </div>
+            </div>
+          ` : activeBlocks.map(renderBlock).join('')}
         </div>
 
         ${sideOpen ? `
@@ -951,6 +963,7 @@ export function renderActivityView(unit, activity, { onNavigate, onToast }) {
       const idx = FONT_STEPS.indexOf(cur);
       const next = FONT_STEPS[Math.max(0, Math.min(FONT_STEPS.length - 1, idx + delta))];
       storage.updatePrefs({ fontSize: next });
+      document.documentElement.dataset.font = next;
       document.body.dataset.font = next;
       render();
     };
@@ -958,6 +971,7 @@ export function renderActivityView(unit, activity, { onNavigate, onToast }) {
     wrap.querySelector('#btn-font-inc')?.addEventListener('click', () => stepFont(1));
     wrap.querySelector('#btn-font-reset')?.addEventListener('click', () => {
       storage.updatePrefs({ fontSize: '100' });
+      document.documentElement.dataset.font = '100';
       document.body.dataset.font = '100';
       render();
     });

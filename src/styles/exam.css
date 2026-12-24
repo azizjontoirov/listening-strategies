@@ -136,7 +136,44 @@
   box-shadow: var(--shadow-sm);
   min-width: 0;
   max-width: 100%;
-  overflow-x: hidden;
+}
+
+/* Sticky Split-Screen for Visual Activities (Pie Charts, Maps, Graphs, Portraits, Timetables) */
+.visual-split-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+  gap: 22px;
+  align-items: start;
+}
+.visual-sticky-col {
+  position: sticky;
+  top: calc(var(--nav-height) + 14px);
+  max-height: calc(100vh - var(--nav-height) - 34px);
+  overflow-y: auto;
+  min-width: 0;
+  padding-right: 4px;
+}
+.visual-questions-col {
+  min-width: 0;
+}
+.workspace-grid.has-side-panel .visual-split-layout {
+  grid-template-columns: minmax(0, 1fr);
+}
+.workspace-grid.has-side-panel .visual-sticky-col {
+  position: static;
+  max-height: none;
+  overflow: visible;
+}
+@media (max-width: 980px) {
+  .visual-split-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .visual-sticky-col {
+    position: static;
+    max-height: none;
+    overflow: visible;
+    padding-right: 0;
+  }
 }
 
 .sheet-header {
