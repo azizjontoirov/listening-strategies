@@ -3,7 +3,8 @@
  * Uses LocalStorageDriver now; swap driver with Supabase/Firebase later without touching UI code.
  */
 
-import { authService } from './authService.js?v=6';
+import { authService } from './authService.js?v=11';
+import { getSupabase, isSupabaseConfigured } from './supabaseConfig.js?v=11';
 
 const BASE_PREFIX = 'ls_acoustic_v1_';
 
@@ -58,6 +59,7 @@ class StorageRepository {
   constructor(driver = new LocalStorageDriver()) {
     this.driver = driver;
     this._listeners = new Set();
+    this._syncTimer = null;
   }
 
   subscribe(fn) {
@@ -69,6 +71,53 @@ class StorageRepository {
     for (const fn of this._listeners) {
       try { fn(topic); } catch { /* noop */ }
     }
+    if (['attempts', 'keywords', 'highlights', 'scratchpad'].includes(topic)) {
+      this._scheduleCloudPush();
+    }
+  }
+
+  _scheduleCloudPush() {
+    if (!isSupabaseConfigured()) return;
+    const uid = authService.getCurrentUserId();
+    if (!uid) return;
+    clearTimeout(this._syncTimer);
+    this._syncTimer = setTimeout(() => this.pushToCloud(), 900);
+  }
+
+  async pullFromCloud() {
+    if (!isSupabaseConfigured()) return false;
+    const uid = authService.getCurrentUserId();
+    if (!uid) return false;
+    const sb = await getSupabase();
+    if (!sb) return false;
+    const { data, error } = await sb.from('user_state').select('*').eq('user_id', uid).maybeSingle();
+    if (error || !data) return false;
+    if (data.attempts && typeof data.attempts === 'object') this.driver.set('attempts', data.attempts);
+    if (Array.isArray(data.keywords)) this.driver.set('keywords', data.keywords);
+    if (data.highlights && typeof data.highlights === 'object') this.driver.set('highlights', data.highlights);
+    if (Array.isArray(data.study_days)) this.driver.set('study_days', data.study_days);
+    if (data.daily_sessions && typeof data.daily_sessions === 'object') this.driver.set('daily_sessions', data.daily_sessions);
+    if (data.scratchpads && typeof data.scratchpads === 'object') this.driver.set('scratchpads', data.scratchpads);
+    return true;
+  }
+
+  async pushToCloud() {
+    if (!isSupabaseConfigured()) return false;
+    const uid = authService.getCurrentUserId();
+    if (!uid) return false;
+    const sb = await getSupabase();
+    if (!sb) return false;
+    await sb.from('user_state').upsert({
+      user_id: uid,
+      attempts: this.driver.get('attempts', {}),
+      keywords: this.driver.get('keywords', []),
+      highlights: this.driver.get('highlights', {}),
+      study_days: this.driver.get('study_days', []),
+      daily_sessions: this.driver.get('daily_sessions', {}),
+      scratchpads: this.driver.get('scratchpads', {}),
+      updated_at: new Date().toISOString(),
+    });
+    return true;
   }
 
   // ---- Preferences ----
@@ -111,6 +160,7 @@ class StorageRepository {
     const all = this.driver.get('scratchpads', {});
     all[activityId] = String(text ?? '');
     this.driver.set('scratchpads', all);
+    this._emit('scratchpad');
   }
 
   // ---- Completed Attempts & Progress ----

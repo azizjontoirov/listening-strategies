@@ -1,17 +1,18 @@
 /**
  * Personal Accounts, Subscription State & Pro License Key Service
  *
- * Architecture:
- * - Works 100% locally / on static hosts (GitHub Pages, Netlify, Vercel) using Web Crypto SHA-256
- *   for password hashing and deterministic checksum-signed Pro Activation Keys.
- * - Cleanly structured so connecting Supabase Auth + Payme/Click/Stripe webhooks later only swaps
- *   the persistence methods inside this single module.
+ * Dual-Mode Architecture:
+ * - CLOUD MODE (when SUPABASE_CONFIG.URL & ANON_KEY are set):
+ *   Uses real Supabase Auth, server-verified RLS profiles, single-use Postgres pro_keys,
+ *   live remote user analytics, and 1-click remote Pro grant/revoke from #admin!
+ * - LOCAL FALLBACK MODE (when Supabase is not yet configured):
+ *   Works locally via LocalStorage + Web Crypto SHA-256.
  */
+
+import { getSupabase, isSupabaseConfigured } from './supabaseConfig.js?v=11';
 
 const AUTH_PREFIX = 'ls_auth_v1_';
 const KEY_SALT = 'LS-ACOUSTIC-LAB-2026-V1';
-
-// Default Owner Admin PIN (can be changed anytime inside Owner Console)
 const DEFAULT_ADMIN_PIN = '195520111955';
 
 export const PLANS = {
@@ -32,9 +33,9 @@ export const PLAN_CATALOG = [
     badge: 'Start Fast',
     perks: [
       'Unlock all 125 exercises across Units 1–7',
-      'All 120 HD MP3 tracks + 4 Full IELTS Mock Tests',
+      'All 125 HD MP3 tracks + 4 Full IELTS Mock Tests',
       'Unlimited Keyword Notebook + CSV & Print Export',
-      'Personal Mistake Analytics & Focus Mode',
+      'Cloud sync across phone & laptop + Focus Mode',
     ],
   },
   {
@@ -49,7 +50,7 @@ export const PLAN_CATALOG = [
     perks: [
       'Everything in Pro Monthly for 90 full days',
       'Ideal timeline to complete all 7 Units + 4 Mocks',
-      'Priority support & full JSON progress backup',
+      'Priority support & automatic cloud progress sync',
       'Save 21% compared to monthly billing',
     ],
   },
@@ -84,13 +85,19 @@ function writeStore(key, val) {
   } catch { /* ignore */ }
 }
 
+function toAuthEmail(identifier) {
+  const clean = String(identifier || '').trim().toLowerCase();
+  if (clean.includes('@') && !clean.startsWith('@')) return clean;
+  const safe = clean.replace(/^@/, '').replace(/[^a-z0-9._+-]/g, '');
+  return `${safe || 'student'}@ls-studio.uz`;
+}
+
 async function hashPassword(plain, salt) {
   const data = new TextEncoder().encode(`${salt}::${plain}::${KEY_SALT}`);
   if (window.crypto?.subtle) {
     const buf = await window.crypto.subtle.digest('SHA-256', data);
     return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');
   }
-  // Deterministic fallback if SubtleCrypto unavailable on insecure origin
   let h = 2166136261;
   for (let i = 0; i < data.length; i++) {
     h ^= data[i];
@@ -112,9 +119,6 @@ function computeKeySignature(tierCode, serial) {
   return combined.slice(0, 6).padEnd(6, 'X');
 }
 
-/**
- * Generates a signed Pro Activation Key: LS-{M1|M3|LT}-{SERIAL6}-{SIG6}
- */
 export function generateProKey(planId = PLANS.PRO_QUARTERLY) {
   const tierCode = planId === PLANS.PRO_MONTHLY ? 'M1' : planId === PLANS.PRO_LIFETIME ? 'LT' : 'M3';
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -138,9 +142,30 @@ export function verifyProKeyFormat(rawKey) {
   return { valid: true, key: clean, planId, plan };
 }
 
+function normalizeCloudProfile(p) {
+  if (!p) return null;
+  return {
+    id: p.id,
+    name: p.full_name || p.email || 'Student',
+    identifier: p.email || '',
+    role: p.role || 'student',
+    plan: p.plan || PLANS.FREE,
+    expiresAt: p.expires_at ? new Date(p.expires_at).getTime() : null,
+    createdAt: p.created_at ? new Date(p.created_at).getTime() : Date.now(),
+    lastSeenAt: p.last_seen_at ? new Date(p.last_seen_at).getTime() : null,
+  };
+}
+
 class AuthService {
   constructor() {
     this._listeners = new Set();
+    this._cloudUser = null;
+    this._cloudSettings = null;
+    this._initialized = false;
+  }
+
+  isCloudMode() {
+    return isSupabaseConfigured();
   }
 
   subscribe(fn) {
@@ -154,6 +179,58 @@ class AuthService {
     }
   }
 
+  async init() {
+    if (this._initialized) return;
+    this._initialized = true;
+    const sb = await getSupabase();
+    if (!sb) return;
+
+    // Fetch public payment settings from cloud
+    try {
+      const { data: setRow } = await sb.from('public_app_settings').select('*').maybeSingle();
+      if (setRow) {
+        this._cloudSettings = {
+          telegramHandle: setRow.telegram_handle,
+          instagramHandle: setRow.instagram_handle,
+          cardNumber: setRow.card_number,
+          cardHolder: setRow.card_holder,
+          instructions: setRow.instructions,
+        };
+      }
+    } catch { /* ignore */ }
+
+    // Restore active session & sync live profile (catches remote Pro grant/revoke immediately!)
+    try {
+      const { data: { session } } = await sb.auth.getSession();
+      if (session?.user) {
+        await this.refreshCloudProfile();
+      }
+    } catch { /* ignore */ }
+  }
+
+  async refreshCloudProfile() {
+    const sb = await getSupabase();
+    if (!sb) return null;
+    const { data, error } = await sb.rpc('sync_my_profile');
+    if (!error && data) {
+      this._cloudUser = normalizeCloudProfile(data);
+      this._emit();
+      return this._cloudUser;
+    }
+    // Fallback direct select if RPC hasn't run yet
+    const { data: { user } } = await sb.auth.getUser();
+    if (!user) {
+      this._cloudUser = null;
+      this._emit();
+      return null;
+    }
+    const { data: prof } = await sb.from('profiles').select('*').eq('id', user.id).maybeSingle();
+    this._cloudUser = normalizeCloudProfile(prof || { id: user.id, email: user.email, full_name: user.user_metadata?.full_name });
+    this._emit();
+    return this._cloudUser;
+  }
+
+  // ---- Local helpers ----
   getAllUsers() {
     return readStore('users', []);
   }
@@ -163,15 +240,23 @@ class AuthService {
   }
 
   getCurrentUserId() {
+    if (this.isCloudMode()) return this._cloudUser?.id || null;
     return readStore('session_uid', null);
   }
 
   getCurrentUser() {
-    const uid = this.getCurrentUserId();
+    if (this.isCloudMode()) {
+      const u = this._cloudUser;
+      if (!u) return null;
+      if (u.plan !== PLANS.FREE && u.expiresAt && Date.now() > u.expiresAt) {
+        return { ...u, plan: PLANS.FREE, expiresAt: null };
+      }
+      return u;
+    }
+    const uid = readStore('session_uid', null);
     if (!uid) return null;
     const user = this.getAllUsers().find((u) => u.id === uid) || null;
     if (!user) return null;
-    // Auto-expire if past expiresAt
     if (user.plan !== PLANS.FREE && user.expiresAt && Date.now() > user.expiresAt) {
       user.plan = PLANS.FREE;
       user.expiresAt = null;
@@ -198,8 +283,24 @@ class AuthService {
     const cleanId = String(identifier || '').trim().toLowerCase();
     const cleanPass = String(password || '');
     if (cleanName.length < 2) throw new Error('Please enter your full name.');
-    if (cleanId.length < 3) throw new Error('Please enter a valid email or phone/username.');
-    if (cleanPass.length < 4) throw new Error('Password must be at least 4 characters.');
+    if (cleanId.length < 3) throw new Error('Please enter a valid email or username.');
+    if (cleanPass.length < 6) throw new Error('Password must be at least 6 characters.');
+
+    if (this.isCloudMode()) {
+      const sb = await getSupabase();
+      const email = toAuthEmail(cleanId);
+      const { data, error } = await sb.auth.signUp({
+        email,
+        password: cleanPass,
+        options: { data: { full_name: cleanName } },
+      });
+      if (error) throw new Error(error.message);
+      if (!data.session) {
+        throw new Error('Account created! Please check your email to confirm (or disable Email Confirmation in Supabase Auth settings).');
+      }
+      const prof = await this.refreshCloudProfile();
+      return prof;
+    }
 
     const users = this.getAllUsers();
     if (users.some((u) => u.identifier === cleanId)) {
@@ -237,6 +338,16 @@ class AuthService {
   async login({ identifier, password }) {
     const cleanId = String(identifier || '').trim().toLowerCase();
     const cleanPass = String(password || '');
+
+    if (this.isCloudMode()) {
+      const sb = await getSupabase();
+      const email = toAuthEmail(cleanId);
+      const { error } = await sb.auth.signInWithPassword({ email, password: cleanPass });
+      if (error) throw new Error(error.message);
+      const prof = await this.refreshCloudProfile();
+      return prof;
+    }
+
     const user = this.getAllUsers().find((u) => u.identifier === cleanId);
     if (!user) throw new Error('Account not found. Please check your email/username or create an account.');
     const hash = await hashPassword(cleanPass, user.salt);
@@ -246,14 +357,31 @@ class AuthService {
     return user;
   }
 
-  logout() {
+  async logout() {
+    if (this.isCloudMode()) {
+      const sb = await getSupabase();
+      if (sb) await sb.auth.signOut();
+      this._cloudUser = null;
+      this._emit();
+      return;
+    }
     writeStore('session_uid', null);
     this._emit();
   }
 
-  redeemProKey(rawKey) {
+  async redeemProKey(rawKey) {
     const user = this.getCurrentUser();
     if (!user) throw new Error('Please sign in or create your personal account first before activating a Pro key.');
+
+    if (this.isCloudMode()) {
+      const sb = await getSupabase();
+      const { data, error } = await sb.rpc('redeem_pro_key', { p_key: String(rawKey || '').trim() });
+      if (error) throw new Error(error.message);
+      const updated = await this.refreshCloudProfile();
+      const plan = PLAN_CATALOG.find((p) => p.id === (data?.plan || updated?.plan)) || PLAN_CATALOG[1];
+      return { user: updated, plan };
+    }
+
     const check = verifyProKeyFormat(rawKey);
     if (!check.valid) throw new Error(check.error);
 
@@ -274,38 +402,83 @@ class AuthService {
     return { user, plan: check.plan };
   }
 
-  // ---- Owner / Admin Account & License Management ----
+  // ---- Owner / Admin Management (Cloud + Local) ----
   getAdminPin() {
     return readStore('admin_pin', DEFAULT_ADMIN_PIN);
   }
 
-  verifyAdminPin(pin) {
+  async verifyAdminPin(pin) {
     const clean = String(pin || '').replace(/\s+/g, '');
+    if (this.isCloudMode()) {
+      const sb = await getSupabase();
+      const { data, error } = await sb.rpc('admin_verify_pin', { p_pin: clean });
+      if (error) return false;
+      return Boolean(data);
+    }
     const stored = readStore('admin_pin', null);
     if (stored) return clean === String(stored).replace(/\s+/g, '');
     return clean === DEFAULT_ADMIN_PIN;
   }
 
-  setAdminPin(newPin) {
-    const p = String(newPin || '').trim();
-    if (p.length < 4) throw new Error('PIN must be at least 4 characters.');
-    writeStore('admin_pin', p);
-  }
-
   getPaymentSettings() {
+    if (this._cloudSettings) return this._cloudSettings;
     return readStore('payment_settings', {
       telegramHandle: '@azizjon_dev',
+      instagramHandle: '@azizjon_dev',
       cardNumber: '9860 1901 0946 ****',
       cardHolder: 'Azizjon · Listening Strategies Studio',
       instructions: 'To‘lovni amalga oshirgach, chekni Telegram (@azizjon_dev) orqali yuboring — sizga shaxsiy Pro faollashtirish kaliti (yoki tayyor Pro akkaunt) taqdim etiladi.',
     });
   }
 
-  savePaymentSettings(settings) {
-    writeStore('payment_settings', { ...this.getPaymentSettings(), ...settings });
+  async adminFetchDashboard(pin) {
+    if (this.isCloudMode()) {
+      const sb = await getSupabase();
+      const [{ data: users, error: uErr }, { data: keys, error: kErr }] = await Promise.all([
+        sb.rpc('admin_list_users', { p_pin: pin }),
+        sb.rpc('admin_list_keys', { p_pin: pin }),
+      ]);
+      if (uErr) throw new Error(uErr.message);
+      if (kErr) throw new Error(kErr.message);
+      return {
+        users: (users || []).map((u) => ({
+          id: u.id,
+          name: u.full_name,
+          identifier: u.email,
+          plan: u.plan,
+          role: u.role,
+          expiresAt: u.expires_at ? new Date(u.expires_at).getTime() : null,
+          createdAt: u.created_at ? new Date(u.created_at).getTime() : null,
+          lastSeenAt: u.last_seen_at ? new Date(u.last_seen_at).getTime() : null,
+          completedCount: u.completed_count || 0,
+          keywordCount: u.keyword_count || 0,
+        })),
+        keys: (keys || []).map((k) => ({
+          key: k.key,
+          planId: k.plan_id,
+          note: k.note,
+          redeemedBy: k.redeemed_by,
+          redeemedEmail: k.redeemed_email,
+          redeemedAt: k.redeemed_at,
+          createdAt: k.created_at,
+        })),
+      };
+    }
+
+    return {
+      users: this.getAllUsers(),
+      keys: readStore('issued_keys', []),
+    };
   }
 
-  adminSetUserPlan(userId, planId) {
+  async adminSetUserPlan(pin, userId, planId) {
+    if (this.isCloudMode()) {
+      const sb = await getSupabase();
+      const { error } = await sb.rpc('admin_set_user_plan', { p_pin: pin, p_user_id: userId, p_plan: planId });
+      if (error) throw new Error(error.message);
+      if (this._cloudUser?.id === userId) await this.refreshCloudProfile();
+      return true;
+    }
     const users = this.getAllUsers();
     const target = users.find((u) => u.id === userId);
     if (!target) throw new Error('User not found.');
@@ -317,25 +490,54 @@ class AuthService {
     return target;
   }
 
-  adminDeleteUser(userId) {
-    const users = this.getAllUsers().filter((u) => u.id !== userId);
-    this._saveUsers(users);
-    if (this.getCurrentUserId() === userId) {
-      writeStore('session_uid', null);
-    }
-    this._emit();
-  }
-
-  getIssuedKeysLog() {
-    return readStore('issued_keys', []);
-  }
-
-  adminIssueKey(planId, note = '') {
+  async adminIssueKey(pin, planId, note = '') {
     const key = generateProKey(planId);
-    const log = this.getIssuedKeysLog();
+    if (this.isCloudMode()) {
+      const sb = await getSupabase();
+      const { error } = await sb.rpc('admin_issue_key', {
+        p_pin: pin,
+        p_key: key,
+        p_plan_id: planId,
+        p_note: note.trim(),
+      });
+      if (error) throw new Error(error.message);
+      return key;
+    }
+    const log = readStore('issued_keys', []);
     log.unshift({ key, planId, note: note.trim(), createdAt: Date.now() });
     writeStore('issued_keys', log.slice(0, 100));
     return key;
+  }
+
+  async adminSaveSettings(pin, settings, newPin = '') {
+    if (this.isCloudMode()) {
+      const sb = await getSupabase();
+      const { error } = await sb.rpc('admin_update_settings', {
+        p_pin: pin,
+        p_telegram: settings.telegramHandle,
+        p_card_number: settings.cardNumber,
+        p_card_holder: settings.cardHolder,
+        p_instructions: settings.instructions,
+        p_new_pin: newPin || null,
+      });
+      if (error) throw new Error(error.message);
+      this._cloudSettings = { ...this.getPaymentSettings(), ...settings };
+      return true;
+    }
+    writeStore('payment_settings', { ...this.getPaymentSettings(), ...settings });
+    if (newPin && newPin.trim().length >= 4) {
+      writeStore('admin_pin', newPin.replace(/\s+/g, ''));
+    }
+    return true;
+  }
+
+  adminDeleteLocalUser(userId) {
+    const users = this.getAllUsers().filter((u) => u.id !== userId);
+    this._saveUsers(users);
+    if (readStore('session_uid', null) === userId) {
+      writeStore('session_uid', null);
+    }
+    this._emit();
   }
 }
 

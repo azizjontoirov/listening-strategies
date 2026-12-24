@@ -5,7 +5,7 @@
 import { icons } from './icons.js';
 import { esc } from './homeView.js';
 import { MASTERY_PLAYBOOK } from '../data/masteryGuide.js';
-import { storage } from '../services/storage.js?v=8';
+import { storage } from '../services/storage.js?v=11';
 
 export function renderMasteryView({ onToast }) {
   const wrap = document.createElement('div');

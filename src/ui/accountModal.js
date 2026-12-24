@@ -4,7 +4,7 @@
 
 import { icons } from './icons.js?v=7';
 import { esc } from './homeView.js';
-import { authService, PLAN_CATALOG } from '../services/authService.js?v=6';
+import { authService, PLAN_CATALOG } from '../services/authService.js?v=11';
 
 let activeOverlay = null;
 
@@ -116,7 +116,7 @@ export function openAccountModal({ defaultTab = 'login', lockedContext = null, o
               </label>
               <label class="auth-field">
                 <span>Create Password</span>
-                <input type="password" name="password" class="ielts-input" placeholder="At least 4 characters" minlength="4" required autocomplete="new-password" />
+                <input type="password" name="password" class="ielts-input" placeholder="At least 6 characters" minlength="6" required autocomplete="new-password" />
               </label>
               <button type="submit" class="btn btn-primary" style="width:100%">Create Personal Account</button>
               <p class="muted" style="font-size:0.8rem;text-align:center;margin:6px 0 0">
@@ -246,19 +246,19 @@ export function openAccountModal({ defaultTab = 'login', lockedContext = null, o
       }
     });
 
-    overlay.querySelector('#btn-modal-logout')?.addEventListener('click', () => {
-      authService.logout();
+    overlay.querySelector('#btn-modal-logout')?.addEventListener('click', async () => {
+      await authService.logout();
       onToast?.('Signed out safely.');
       closeAccountModal();
       onSuccess?.();
     });
 
-    overlay.querySelector('#form-redeem-key')?.addEventListener('submit', (e) => {
+    overlay.querySelector('#form-redeem-key')?.addEventListener('submit', async (e) => {
       e.preventDefault();
       errorMsg = '';
       const fd = new FormData(e.target);
       try {
-        const res = authService.redeemProKey(fd.get('proKey'));
+        const res = await authService.redeemProKey(fd.get('proKey'));
         onToast?.(`🎉 Pro Unlocked (${res.plan.name})! All 125 exercises are now open.`);
         closeAccountModal();
         onSuccess?.();

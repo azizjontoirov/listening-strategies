@@ -4,18 +4,18 @@
  */
 
 import { ALL_UNITS, findUnit, findActivity } from './data/index.js?v=9';
-import { storage } from './services/storage.js?v=8';
-import { authService } from './services/authService.js?v=6';
-import { entitlements } from './services/entitlements.js?v=6';
+import { storage } from './services/storage.js?v=11';
+import { authService } from './services/authService.js?v=11';
+import { entitlements } from './services/entitlements.js?v=11';
 import { extractActivityQuestions } from './engine/grading.js';
 import { icons } from './ui/icons.js?v=9';
-import { renderHomeView, esc } from './ui/homeView.js?v=9';
-import { renderUnitView } from './ui/unitView.js?v=8';
-import { renderActivityView } from './ui/activityView.js?v=9';
-import { renderNotebookView } from './ui/notebookView.js?v=8';
-import { renderMasteryView } from './ui/masteryView.js?v=8';
-import { renderAdminView } from './ui/adminView.js?v=6';
-import { openAccountModal } from './ui/accountModal.js?v=7';
+import { renderHomeView, esc } from './ui/homeView.js?v=11';
+import { renderUnitView } from './ui/unitView.js?v=11';
+import { renderActivityView } from './ui/activityView.js?v=11';
+import { renderNotebookView } from './ui/notebookView.js?v=11';
+import { renderMasteryView } from './ui/masteryView.js?v=11';
+import { renderAdminView } from './ui/adminView.js?v=11';
+import { openAccountModal } from './ui/accountModal.js?v=11';
 
 const appRoot = document.getElementById('app');
 const toastRoot = document.getElementById('toast-root');
@@ -272,5 +272,8 @@ storage.subscribe((topic) => {
   }
 });
 
-// Boot!
-renderApp();
+// Boot (initialize Supabase cloud session & sync user progress first if configured)
+authService.init().then(async () => {
+  await storage.pullFromCloud();
+  renderApp();
+}).catch(() => renderApp());
