@@ -4,18 +4,18 @@
  */
 
 import { ALL_UNITS, findUnit, findActivity } from './data/index.js?v=9';
-import { storage } from './services/storage.js?v=15';
-import { authService } from './services/authService.js?v=15';
-import { entitlements } from './services/entitlements.js?v=15';
+import { storage } from './services/storage.js?v=16';
+import { authService } from './services/authService.js?v=16';
+import { entitlements } from './services/entitlements.js?v=16';
 import { extractActivityQuestions } from './engine/grading.js';
 import { icons } from './ui/icons.js?v=12';
-import { renderHomeView, esc } from './ui/homeView.js?v=15';
-import { renderUnitView } from './ui/unitView.js?v=15';
-import { renderActivityView } from './ui/activityView.js?v=15';
-import { renderNotebookView } from './ui/notebookView.js?v=15';
-import { renderMasteryView } from './ui/masteryView.js?v=15';
-import { renderAdminView } from './ui/adminView.js?v=15';
-import { openAccountModal } from './ui/accountModal.js?v=15';
+import { renderHomeView, esc } from './ui/homeView.js?v=16';
+import { renderUnitView } from './ui/unitView.js?v=16';
+import { renderActivityView } from './ui/activityView.js?v=16';
+import { renderNotebookView } from './ui/notebookView.js?v=16';
+import { renderMasteryView } from './ui/masteryView.js?v=16';
+import { renderAdminView } from './ui/adminView.js?v=16';
+import { openAccountModal } from './ui/accountModal.js?v=16';
 
 const appRoot = document.getElementById('app');
 const toastRoot = document.getElementById('toast-root');

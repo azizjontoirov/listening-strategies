@@ -43,15 +43,19 @@ create table if not exists public.app_settings (
   card_number text not null default '9860 1901 0946 ****',
   card_holder text not null default 'Azizjon · Listening Strategies Studio',
   instructions text not null default 'To‘lovni amalga oshirgach, chekni Telegram (@azizjon_dev) orqali yuboring — sizga shaxsiy Pro faollashtirish kaliti taqdim etiladi.',
+  pricing jsonb not null default '{"monthlyUzs":29000,"quarterlyUzs":69000,"lifetimeUzs":149000,"promoCode":"","promoPercent":0,"promoLabel":""}'::jsonb,
   admin_pin text not null default '195520111955',
   updated_at timestamptz not null default now()
 );
+
+alter table public.app_settings
+  add column if not exists pricing jsonb not null default '{"monthlyUzs":29000,"quarterlyUzs":69000,"lifetimeUzs":149000,"promoCode":"","promoPercent":0,"promoLabel":""}'::jsonb;
 
 insert into public.app_settings (id) values (1) on conflict (id) do nothing;
 
 -- Public-safe view for app settings (hides admin_pin from public!)
 create or replace view public.public_app_settings as
-  select telegram_handle, instagram_handle, card_number, card_holder, instructions
+  select telegram_handle, instagram_handle, card_number, card_holder, instructions, pricing
   from public.app_settings
   where id = 1;
 
@@ -346,7 +350,8 @@ create or replace function public.admin_update_settings(
   p_card_number text,
   p_card_holder text,
   p_instructions text,
-  p_new_pin text default null
+  p_new_pin text default null,
+  p_pricing jsonb default null
 )
 returns jsonb
 language plpgsql
@@ -364,6 +369,7 @@ begin
     card_number = coalesce(nullif(trim(p_card_number), ''), card_number),
     card_holder = coalesce(nullif(trim(p_card_holder), ''), card_holder),
     instructions = coalesce(nullif(trim(p_instructions), ''), instructions),
+    pricing = coalesce(p_pricing, pricing),
     admin_pin = case when p_new_pin is not null and length(trim(p_new_pin)) >= 4 then regexp_replace(trim(p_new_pin), '\s+', '', 'g') else admin_pin end,
     updated_at = now()
   where id = 1;
@@ -399,4 +405,4 @@ grant execute on function public.admin_set_user_plan(text, uuid, text) to anon, 
 grant execute on function public.admin_delete_user(text, uuid) to anon, authenticated;
 grant execute on function public.admin_issue_key(text, text, text, text) to anon, authenticated;
 grant execute on function public.admin_list_keys(text) to anon, authenticated;
-grant execute on function public.admin_update_settings(text, text, text, text, text, text) to anon, authenticated;
+grant execute on function public.admin_update_settings(text, text, text, text, text, text, jsonb) to anon, authenticated;

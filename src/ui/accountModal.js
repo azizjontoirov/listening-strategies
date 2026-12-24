@@ -4,7 +4,7 @@
 
 import { icons } from './icons.js?v=12';
 import { esc } from './homeView.js';
-import { authService, PLAN_CATALOG, formatProKeyInput } from '../services/authService.js?v=15';
+import { authService, PLAN_CATALOG, formatProKeyInput } from '../services/authService.js?v=16';
 
 let activeOverlay = null;
 
@@ -22,6 +22,10 @@ export function openAccountModal({ defaultTab = 'login', lockedContext = null, p
   let errorMsg = '';
   let infoMsg = prefillKey ? 'Pro activation key pre-filled! Sign in (if needed) and click Activate Pro.' : '';
   const initialKey = prefillKey ? formatProKeyInput(prefillKey) : '';
+  let promoInput = '';
+  let appliedPromo = '';
+  let promoMsg = '';
+  let promoOk = false;
 
   const overlay = document.createElement('div');
   overlay.className = 'modal-backdrop';
@@ -33,6 +37,9 @@ export function openAccountModal({ defaultTab = 'login', lockedContext = null, p
     const user = authService.getCurrentUser();
     const isPro = authService.isPro(user);
     const pay = authService.getPaymentSettings();
+    const pricingCfg = authService.getPricingConfig();
+    const livePlans = authService.getLivePlans(appliedPromo);
+    const hasActivePromo = Boolean(pricingCfg.promoCode && Number(pricingCfg.promoPercent) > 0);
 
     overlay.innerHTML = `
       <div class="modal-card ${tab === 'upgrade' ? 'modal-wide' : ''}">
@@ -144,11 +151,12 @@ export function openAccountModal({ defaultTab = 'login', lockedContext = null, p
             ` : ''}
 
             <div class="pricing-grid">
-              ${PLAN_CATALOG.map((p) => `
+              ${livePlans.map((p) => `
                 <div class="pricing-card ${p.popular ? 'is-popular' : ''}">
-                  <div class="pricing-badge">${esc(p.badge)}</div>
+                  <div class="pricing-badge">${p.discountPercent > 0 ? `-${p.discountPercent}% OFF · ` : ''}${esc(p.badge)}</div>
                   <div class="pricing-name">${esc(p.uzName)}</div>
-                  <div class="pricing-price">${esc(p.priceUzs)}</div>
+                  ${p.originalPriceUzs ? `<div class="mono muted" style="font-size:0.8rem;text-decoration:line-through;margin-bottom:2px">${esc(p.originalPriceUzs)}</div>` : ''}
+                  <div class="pricing-price" ${p.discountPercent > 0 ? 'style="color:var(--teal)"' : ''}>${esc(p.priceUzs)}</div>
                   <div class="mono muted" style="font-size:0.75rem;margin-bottom:10px">${esc(p.priceUsd)}</div>
                   <ul class="pricing-perks">
                     ${p.perks.map((perk) => `<li>✓ ${esc(perk)}</li>`).join('')}
@@ -156,6 +164,18 @@ export function openAccountModal({ defaultTab = 'login', lockedContext = null, p
                 </div>
               `).join('')}
             </div>
+
+            ${hasActivePromo ? `
+              <div class="pay-detail-pill" style="margin-bottom:14px;display:flex;flex-direction:column;gap:8px">
+                <form id="form-apply-promo" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+                  <span style="font-size:0.82rem;font-weight:700">🏷️ Promokod bormi?</span>
+                  <input type="text" name="promoCode" class="ielts-input mono" style="flex:1;min-width:140px;max-width:220px;text-transform:uppercase;padding:6px 10px" placeholder="Promokodni kiriting..." value="${esc(promoInput)}" autocomplete="off" />
+                  <button type="submit" class="btn btn-secondary btn-sm">Qo‘llash</button>
+                  ${promoOk ? `<button type="button" class="btn btn-ghost btn-sm" id="btn-clear-promo">Bekor qilish</button>` : ''}
+                </form>
+                ${promoMsg ? `<div style="font-size:0.8rem;font-weight:700;color:${promoOk ? 'var(--teal)' : 'var(--danger)'}">${esc(promoMsg)}</div>` : ''}
+              </div>
+            ` : ''}
 
             <div class="pay-steps-box">
               <div class="pay-step-col">
@@ -294,6 +314,34 @@ export function openAccountModal({ defaultTab = 'login', lockedContext = null, p
       e.target.value = formatProKeyInput(e.target.value);
     });
 
+    overlay.querySelector('#form-apply-promo')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const entered = String(fd.get('promoCode') || '').trim().toUpperCase();
+      promoInput = entered;
+      const cfg = authService.getPricingConfig();
+      const expected = String(cfg.promoCode || '').trim().toUpperCase();
+      if (entered && expected && entered === expected && Number(cfg.promoPercent) > 0) {
+        appliedPromo = entered;
+        promoOk = true;
+        promoMsg = `🎉 "${entered}" qo‘llandi — ${cfg.promoPercent}% chegirma!${cfg.promoLabel ? ` (${cfg.promoLabel})` : ''}`;
+        onToast?.(`Promokod qo‘llandi: -${cfg.promoPercent}%!`);
+      } else {
+        appliedPromo = '';
+        promoOk = false;
+        promoMsg = 'Promokod noto‘g‘ri yoki muddati tugagan.';
+      }
+      draw();
+    });
+
+    overlay.querySelector('#btn-clear-promo')?.addEventListener('click', () => {
+      promoInput = '';
+      appliedPromo = '';
+      promoOk = false;
+      promoMsg = '';
+      draw();
+    });
+
     overlay.querySelector('#form-redeem-key')?.addEventListener('submit', async (e) => {
       e.preventDefault();
       errorMsg = '';
@@ -316,4 +364,11 @@ export function openAccountModal({ defaultTab = 'login', lockedContext = null, p
 
   draw();
   document.body.appendChild(overlay);
+
+  // Live-refresh latest pricing & card settings from Supabase without blocking modal open
+  if (authService.isCloudMode()) {
+    authService.refreshPublicSettings().then(() => {
+      if (document.body.contains(overlay) && tab === 'upgrade') draw();
+    }).catch(() => {});
+  }
 }

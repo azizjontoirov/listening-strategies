@@ -22,6 +22,21 @@ export const PLANS = {
   PRO_LIFETIME: 'pro_lifetime',
 };
 
+export const DEFAULT_PRICING = {
+  monthlyUzs: 29000,
+  quarterlyUzs: 69000,
+  lifetimeUzs: 149000,
+  promoCode: '',
+  promoPercent: 0,
+  promoLabel: '',
+};
+
+export function formatUzs(amount) {
+  const n = Math.max(0, Math.round(Number(amount) || 0));
+  if (n === 0) return 'Bepul';
+  return `${String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} so‘m`;
+}
+
 export const PLAN_CATALOG = [
   {
     id: PLANS.PRO_MONTHLY,
@@ -195,7 +210,21 @@ class AuthService {
     const sb = await getSupabase();
     if (!sb) return;
 
-    // Fetch public payment settings from cloud
+    // Fetch public payment & pricing settings from cloud
+    await this.refreshPublicSettings();
+
+    // Restore active session & sync live profile (catches remote Pro grant/revoke immediately!)
+    try {
+      const { data: { session } } = await sb.auth.getSession();
+      if (session?.user) {
+        await this.refreshCloudProfile();
+      }
+    } catch { /* ignore */ }
+  }
+
+  async refreshPublicSettings() {
+    const sb = await getSupabase();
+    if (!sb) return this.getPaymentSettings();
     try {
       const { data: setRow } = await sb.from('public_app_settings').select('*').maybeSingle();
       if (setRow) {
@@ -205,17 +234,11 @@ class AuthService {
           cardNumber: setRow.card_number,
           cardHolder: setRow.card_holder,
           instructions: setRow.instructions,
+          pricing: { ...DEFAULT_PRICING, ...(setRow.pricing || {}) },
         };
       }
     } catch { /* ignore */ }
-
-    // Restore active session & sync live profile (catches remote Pro grant/revoke immediately!)
-    try {
-      const { data: { session } } = await sb.auth.getSession();
-      if (session?.user) {
-        await this.refreshCloudProfile();
-      }
-    } catch { /* ignore */ }
+    return this.getPaymentSettings();
   }
 
   async refreshCloudProfile() {
@@ -432,13 +455,54 @@ class AuthService {
   }
 
   getPaymentSettings() {
-    if (this._cloudSettings) return this._cloudSettings;
-    return readStore('payment_settings', {
+    if (this._cloudSettings) {
+      return {
+        ...this._cloudSettings,
+        pricing: { ...DEFAULT_PRICING, ...(this._cloudSettings.pricing || {}) },
+      };
+    }
+    const local = readStore('payment_settings', {
       telegramHandle: '@azizjon_dev',
       instagramHandle: '@azizjon_dev',
       cardNumber: '9860 1901 0946 ****',
       cardHolder: 'Azizjon · Listening Strategies Studio',
       instructions: 'To‘lovni amalga oshirgach, chekni Telegram (@azizjon_dev) orqali yuboring — sizga shaxsiy Pro faollashtirish kaliti (yoki tayyor Pro akkaunt) taqdim etiladi.',
+      pricing: { ...DEFAULT_PRICING },
+    });
+    return { ...local, pricing: { ...DEFAULT_PRICING, ...(local.pricing || {}) } };
+  }
+
+  getPricingConfig() {
+    return this.getPaymentSettings().pricing || { ...DEFAULT_PRICING };
+  }
+
+  getLivePlans(appliedPromoCode = '') {
+    const cfg = this.getPricingConfig();
+    const expectedCode = String(cfg.promoCode || '').trim().toUpperCase();
+    const enteredCode = String(appliedPromoCode || '').trim().toUpperCase();
+    const pct = Math.min(95, Math.max(0, Math.round(Number(cfg.promoPercent) || 0)));
+    const promoApplied = Boolean(expectedCode && enteredCode && expectedCode === enteredCode && pct > 0);
+
+    const priceMap = {
+      [PLANS.PRO_MONTHLY]: Math.max(0, Math.round(Number(cfg.monthlyUzs) || 0)),
+      [PLANS.PRO_QUARTERLY]: Math.max(0, Math.round(Number(cfg.quarterlyUzs) || 0)),
+      [PLANS.PRO_LIFETIME]: Math.max(0, Math.round(Number(cfg.lifetimeUzs) || 0)),
+    };
+
+    return PLAN_CATALOG.map((p) => {
+      const baseAmount = priceMap[p.id] ?? 0;
+      const finalAmount = promoApplied ? Math.round((baseAmount * (100 - pct)) / 100) : baseAmount;
+      const usdApprox = finalAmount > 0 ? `~$${Math.max(1, Math.round(finalAmount / 12800))}` : 'Free';
+      const periodSuffix = p.id === PLANS.PRO_MONTHLY ? ' / mo' : p.id === PLANS.PRO_QUARTERLY ? ' / 3 mo' : ' once';
+      return {
+        ...p,
+        baseAmount,
+        finalAmount,
+        priceUzs: formatUzs(finalAmount),
+        originalPriceUzs: promoApplied ? formatUzs(baseAmount) : '',
+        discountPercent: promoApplied ? pct : 0,
+        priceUsd: finalAmount > 0 ? `${usdApprox}${periodSuffix}` : 'Free',
+      };
     });
   }
 
@@ -521,21 +585,26 @@ class AuthService {
   }
 
   async adminSaveSettings(pin, settings, newPin = '') {
+    const merged = { ...this.getPaymentSettings(), ...settings };
+    if (settings.pricing) {
+      merged.pricing = { ...DEFAULT_PRICING, ...this.getPricingConfig(), ...settings.pricing };
+    }
     if (this.isCloudMode()) {
       const sb = await getSupabase();
       const { error } = await sb.rpc('admin_update_settings', {
         p_pin: pin,
-        p_telegram: settings.telegramHandle,
-        p_card_number: settings.cardNumber,
-        p_card_holder: settings.cardHolder,
-        p_instructions: settings.instructions,
+        p_telegram: merged.telegramHandle,
+        p_card_number: merged.cardNumber,
+        p_card_holder: merged.cardHolder,
+        p_instructions: merged.instructions,
         p_new_pin: newPin || null,
+        p_pricing: merged.pricing || null,
       });
       if (error) throw new Error(error.message);
-      this._cloudSettings = { ...this.getPaymentSettings(), ...settings };
+      this._cloudSettings = merged;
       return true;
     }
-    writeStore('payment_settings', { ...this.getPaymentSettings(), ...settings });
+    writeStore('payment_settings', merged);
     if (newPin && newPin.trim().length >= 4) {
       writeStore('admin_pin', newPin.replace(/\s+/g, ''));
     }

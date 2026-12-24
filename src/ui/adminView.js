@@ -10,7 +10,7 @@
 
 import { icons } from './icons.js?v=9';
 import { esc } from './homeView.js?v=10';
-import { authService, PLANS, PLAN_CATALOG } from '../services/authService.js?v=15';
+import { authService, PLANS, PLAN_CATALOG } from '../services/authService.js?v=16';
 
 export function renderAdminView({ onNavigate, onToast }) {
   let unlockedPin = '';
@@ -78,6 +78,7 @@ export function renderAdminView({ onNavigate, onToast }) {
     const users = dash.users || [];
     const issuedKeys = dash.keys || [];
     const pay = authService.getPaymentSettings();
+    const pricing = authService.getPricingConfig();
     const [card1 = '', card2 = ''] = String(pay.cardNumber || '').split('|').map((s) => s.trim());
 
     const proUsersCount = users.filter((u) => authService.isPro(u)).length;
@@ -230,7 +231,45 @@ export function renderAdminView({ onNavigate, onToast }) {
         </div>
       </section>
 
-      <!-- 4. Global Payment Contact & Owner PIN Settings -->
+      <!-- 4. Live Pricing & Promo Code Control -->
+      <section class="visual-card" style="margin-top:18px">
+        <div class="visual-caption">
+          <span>Live Pricing &amp; Promo Code (Narxlar va Chegirma)</span>
+          <span class="mono muted">${isCloud ? 'Updates live for all students immediately' : 'Local browser only'}</span>
+        </div>
+        <form id="admin-pricing-form" class="admin-grid">
+          <label class="auth-field">
+            <span>1 Oylik Pro (so‘m)</span>
+            <input type="number" name="monthlyUzs" class="ielts-input mono" min="0" step="1000" value="${esc(pricing.monthlyUzs)}" required />
+          </label>
+          <label class="auth-field">
+            <span>3 Oylik Pro (so‘m)</span>
+            <input type="number" name="quarterlyUzs" class="ielts-input mono" min="0" step="1000" value="${esc(pricing.quarterlyUzs)}" required />
+          </label>
+          <label class="auth-field">
+            <span>Umrbod Pro / Lifetime (so‘m)</span>
+            <input type="number" name="lifetimeUzs" class="ielts-input mono" min="0" step="1000" value="${esc(pricing.lifetimeUzs)}" required />
+          </label>
+          <label class="auth-field">
+            <span>Promo Code (optional — e.g. IELTS20)</span>
+            <input type="text" name="promoCode" class="ielts-input mono" style="text-transform:uppercase" placeholder="Leave blank to disable promo" value="${esc(pricing.promoCode || '')}" />
+          </label>
+          <label class="auth-field">
+            <span>Discount % (0–90)</span>
+            <input type="number" name="promoPercent" class="ielts-input mono" min="0" max="90" step="1" value="${esc(pricing.promoPercent || 0)}" />
+          </label>
+          <label class="auth-field">
+            <span>Promo Note (optional — shown when applied)</span>
+            <input type="text" name="promoLabel" class="ielts-input" placeholder="e.g. Bayram chegirmasi!" value="${esc(pricing.promoLabel || '')}" />
+          </label>
+          <div style="grid-column:1/-1;display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+            <button type="submit" class="btn btn-primary">Save Prices &amp; Promo (Live)</button>
+            <span class="muted" style="font-size:0.8rem">O‘zgartirishingiz bilan barcha foydalanuvchilarga yangi narxlar darhol ko‘rinadi.</span>
+          </div>
+        </form>
+      </section>
+
+      <!-- 5. Global Payment Contact & Owner PIN Settings -->
       <section class="visual-card" style="margin-top:18px">
         <div class="visual-caption"><span>Payment Contact &amp; Owner PIN Settings</span><span class="mono muted">${isCloud ? 'Updates globally for all users' : 'Local browser only'}</span></div>
         <form id="admin-pay-form" class="admin-grid">
@@ -343,6 +382,26 @@ export function renderAdminView({ onNavigate, onToast }) {
           onToast?.(err.message);
         }
       });
+    });
+
+    wrap.querySelector('#admin-pricing-form')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const nextPricing = {
+        monthlyUzs: Math.max(0, Math.round(Number(fd.get('monthlyUzs')) || 0)),
+        quarterlyUzs: Math.max(0, Math.round(Number(fd.get('quarterlyUzs')) || 0)),
+        lifetimeUzs: Math.max(0, Math.round(Number(fd.get('lifetimeUzs')) || 0)),
+        promoCode: String(fd.get('promoCode') || '').trim().toUpperCase(),
+        promoPercent: Math.min(90, Math.max(0, Math.round(Number(fd.get('promoPercent')) || 0))),
+        promoLabel: String(fd.get('promoLabel') || '').trim(),
+      };
+      try {
+        await authService.adminSaveSettings(unlockedPin, { pricing: nextPricing });
+        onToast?.('Yangi narxlar va promokod saqlandi! Foydalanuvchilarga darhol ko‘rinadi.');
+        draw();
+      } catch (err) {
+        onToast?.(err.message);
+      }
     });
 
     wrap.querySelector('#admin-pay-form')?.addEventListener('submit', async (e) => {
