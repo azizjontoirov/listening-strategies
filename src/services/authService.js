@@ -168,7 +168,7 @@ export function verifyProKeyFormat(rawKey) {
 }
 
 function normalizeCloudProfile(p) {
-  if (!p) return null;
+  if (!p || !p.id) return null;
   return {
     id: p.id,
     name: p.full_name || p.email || 'Student',
@@ -246,19 +246,33 @@ class AuthService {
     if (!sb) return null;
     const { data, error } = await sb.rpc('sync_my_profile');
     if (!error && data) {
+      if (!data.id) {
+        // Account was deleted remotely by Admin — clear stale session cleanly
+        await sb.auth.signOut().catch(() => {});
+        this._cloudUser = null;
+        this._emit();
+        return null;
+      }
       this._cloudUser = normalizeCloudProfile(data);
       this._emit();
       return this._cloudUser;
     }
     // Fallback direct select if RPC hasn't run yet
-    const { data: { user } } = await sb.auth.getUser();
-    if (!user) {
+    const { data: { user }, error: uErr } = await sb.auth.getUser();
+    if (uErr || !user) {
+      await sb.auth.signOut().catch(() => {});
       this._cloudUser = null;
       this._emit();
       return null;
     }
     const { data: prof } = await sb.from('profiles').select('*').eq('id', user.id).maybeSingle();
-    this._cloudUser = normalizeCloudProfile(prof || { id: user.id, email: user.email, full_name: user.user_metadata?.full_name });
+    if (!prof) {
+      await sb.auth.signOut().catch(() => {});
+      this._cloudUser = null;
+      this._emit();
+      return null;
+    }
+    this._cloudUser = normalizeCloudProfile(prof);
     this._emit();
     return this._cloudUser;
   }

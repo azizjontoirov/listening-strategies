@@ -4,8 +4,8 @@
 
 import { icons } from './icons.js';
 import { esc } from './homeView.js';
-import { storage } from '../services/storage.js?v=16';
-import { entitlements } from '../services/entitlements.js?v=16';
+import { storage } from '../services/storage.js?v=17';
+import { entitlements } from '../services/entitlements.js?v=17';
 import { extractActivityQuestions } from '../engine/grading.js';
 import { getUnitProgress } from '../data/index.js';
 
