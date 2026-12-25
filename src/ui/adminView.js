@@ -10,7 +10,7 @@
 
 import { icons } from './icons.js?v=9';
 import { esc } from './homeView.js?v=10';
-import { authService, PLANS, PLAN_CATALOG } from '../services/authService.js?v=18';
+import { authService, PLANS, PLAN_CATALOG } from '../services/authService.js?v=20';
 
 export function renderAdminView({ onNavigate, onToast }) {
   let unlockedPin = '';

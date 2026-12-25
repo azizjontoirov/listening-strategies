@@ -4,7 +4,7 @@
 
 import { icons } from './icons.js';
 import { esc } from './homeView.js';
-import { storage } from '../services/storage.js?v=18';
+import { storage } from '../services/storage.js?v=20';
 import { MISTAKE_META } from '../engine/grading.js';
 import { exportKeywordsToCsv, exportBackupJson, printKeywordSheet } from '../services/exportService.js';
 

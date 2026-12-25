@@ -10,7 +10,7 @@
 
 import { icons } from './icons.js?v=2';
 import { esc } from './homeView.js?v=2';
-import { storage } from '../services/storage.js?v=18';
+import { storage } from '../services/storage.js?v=20';
 import { audioEngine, formatTime } from '../engine/audioEngine.js';
 import { highlighter } from '../engine/highlighter.js?v=2';
 import { extractActivityQuestions, gradeActivity, MISTAKE_META } from '../engine/grading.js';
@@ -29,7 +29,17 @@ function normalizeFontStep(val) {
 export function renderActivityView(unit, activity, { onNavigate, onToast }) {
   const prefs = storage.getPrefs();
   const questions = extractActivityQuestions(activity);
-  const draft = storage.getDraft(activity.id);
+  const existingAttempt = storage.getAttempt(activity.id);
+  const rawDraft = storage.getDraft(activity.id);
+  // If this activity was already submitted, ignore any stale pre-submission draft so re-practice starts completely clean
+  const isStaleDraft = Boolean(
+    existingAttempt?.completedAt &&
+    (!rawDraft.updatedAt || rawDraft.updatedAt <= existingAttempt.completedAt)
+  );
+  if (isStaleDraft && (Object.keys(rawDraft.answers || {}).length > 0 || Object.keys(rawDraft.flags || {}).length > 0)) {
+    storage.clearDraft(activity.id);
+  }
+  const draft = isStaleDraft ? { answers: {}, flags: {} } : rawDraft;
 
   let mode = prefs.mode || 'studio'; // 'studio' | 'exam'
   let answers = { ...(draft.answers || {}) };
@@ -746,6 +756,11 @@ export function renderActivityView(unit, activity, { onNavigate, onToast }) {
             ${icons.arrowLeft}<span>Unit ${unit.number}</span>
           </button>
           <span class="unit-badge" style="background:${unit.accentColor}">${esc(actLabel)}</span>
+          ${(() => {
+            const prevAtt = storage.getAttempt(activity.id);
+            if (!prevAtt || !prevAtt.bestTotal) return '';
+            return `<span class="mono" style="font-size:0.74rem;font-weight:800;padding:4px 10px;border-radius:999px;background:var(--teal-soft);color:var(--teal)" title="Eng yuqori saqlangan natijangiz (yaxshilaganingizda avtomatik yangilanadi)">🏆 Best ${prevAtt.bestScore}/${prevAtt.bestTotal}</span>`;
+          })()}
         </div>
 
         <div class="topbar-controls">
@@ -1182,7 +1197,7 @@ export function renderActivityView(unit, activity, { onNavigate, onToast }) {
       tapescriptRevealed = true;
       timerRunning = false;
       audioEngine.setExamLock(false); // unlock audio after grading so user can replay mistakes!
-      storage.saveAttempt(activity.id, {
+      const savedAtt = storage.saveAttempt(activity.id, {
         ...gradedResult,
         answers,
         elapsedSeconds: elapsedSec,
@@ -1190,8 +1205,13 @@ export function renderActivityView(unit, activity, { onNavigate, onToast }) {
           gradedResult.items.filter((i) => !i.isCorrect).map((i) => [i.questionId, i.suggestedCategory || 'PR'])
         ),
       });
+      // Clear draft on submit so re-opening this activity later gives clean empty fields for honest re-practice
+      storage.clearDraft(activity.id);
       render();
-      onToast?.(`Scored ${gradedResult.score}/${gradedResult.total} (${gradedResult.percent}%) · Est. Band ${gradedResult.band.toFixed(1)}`);
+      const beatBest = savedAtt.attemptCount > 1 && gradedResult.score >= savedAtt.bestScore;
+      onToast?.(beatBest
+        ? `🎉 New Best: ${gradedResult.score}/${gradedResult.total} (${gradedResult.percent}%) · Est. Band ${gradedResult.band.toFixed(1)}`
+        : `Scored ${gradedResult.score}/${gradedResult.total} (${gradedResult.percent}%) · Best saved: ${savedAtt.bestScore}/${savedAtt.bestTotal}`);
       setTimeout(() => {
         wrap.querySelector('#analysis-studio-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }, 60);

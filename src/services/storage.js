@@ -3,7 +3,7 @@
  * Uses LocalStorageDriver now; swap driver with Supabase/Firebase later without touching UI code.
  */
 
-import { authService } from './authService.js?v=18';
+import { authService } from './authService.js?v=20';
 import { getSupabase, isSupabaseConfigured } from './supabaseConfig.js?v=11';
 
 const BASE_PREFIX = 'ls_acoustic_v1_';
@@ -175,12 +175,22 @@ class StorageRepository {
   saveAttempt(activityId, attemptData) {
     const all = this.getAllAttempts();
     const prev = all[activityId];
-    const bestScore = prev ? Math.max(prev.bestScore || 0, attemptData.score) : attemptData.score;
+    const prevBest = prev ? (prev.bestScore || 0) : -1;
+    const improved = attemptData.score >= prevBest;
+    const bestScore = prev ? Math.max(prevBest, attemptData.score) : attemptData.score;
+    const bestTotal = attemptData.total;
+    const bestPercent = bestTotal > 0 ? Math.round((bestScore / bestTotal) * 100) : 0;
+    const bestBand = prev ? Math.max(prev.bestBand || prev.band || 0, attemptData.band || 0) : (attemptData.band || 0);
     const attemptCount = (prev?.attemptCount || 0) + 1;
     all[activityId] = {
       ...attemptData,
+      score: attemptData.score,
       bestScore,
-      bestTotal: attemptData.total,
+      bestTotal,
+      bestPercent,
+      bestBand,
+      percent: improved ? attemptData.percent : (prev?.bestPercent ?? prev?.percent ?? attemptData.percent),
+      band: improved ? attemptData.band : bestBand,
       attemptCount,
       completedAt: Date.now(),
     };
