@@ -365,25 +365,27 @@ export function renderActivityView(unit, activity, { onNavigate, onToast }) {
 
     if (block.type === 'questions') {
       const gridClass = block.layout === 'grid-2' ? 'grid-2' : '';
+      const allTick = (block.items || []).length > 0 && (block.items || []).every((q) => q.kind === 'tick-or-change');
       return `
         <div class="q-block">
           ${block.heading ? `<h3 class="q-block-head">${esc(block.heading)}</h3>` : ''}
           ${block.instruction ? `<p class="q-block-instr">${esc(block.instruction)}</p>` : ''}
-          <div class="q-list ${gridClass}">
+          <div class="q-list ${gridClass} ${allTick ? 'q-list-compact' : ''}">
             ${(block.items || []).map((q) => {
               const g = getGradeItem(q.id);
               const gClass = g ? (g.isCorrect ? 'grade-correct' : 'grade-wrong') : '';
               const flagClass = flags[q.id] ? 'is-flagged' : '';
+              const tickClass = q.kind === 'tick-or-change' ? 'q-item-tick' : '';
               const hasInlineBlank = q.kind === 'text' && typeof q.prompt === 'string' && q.prompt.includes('{{blank}}');
               const promptHtml = hasInlineBlank
                 ? esc(q.prompt).replace('{{blank}}', renderInlineInput(q.id, { placeholder: q.placeholder || '...' }))
                 : esc(q.prompt || '');
               return `
-                <div class="q-item ${gClass} ${flagClass}" data-q-anchor="${esc(q.id)}">
+                <div class="q-item ${tickClass} ${gClass} ${flagClass}" data-q-anchor="${esc(q.id)}">
                   <div class="q-item-row">
                     <span class="q-num-chip">${esc(q.num)}</span>
                     <div class="q-prompt-wrap">
-                      <div>${promptHtml}</div>
+                      <div class="q-prompt-text">${promptHtml}</div>
                       ${hasInlineBlank ? '' : renderQuestionControl(q)}
                     </div>
                     <button type="button" class="q-flag-btn ${flags[q.id] ? 'flagged' : ''}" data-flag-q="${esc(q.id)}" title="Flag for review">

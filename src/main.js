@@ -11,7 +11,7 @@ import { extractActivityQuestions } from './engine/grading.js';
 import { icons } from './ui/icons.js?v=12';
 import { renderHomeView, esc } from './ui/homeView.js?v=18';
 import { renderUnitView } from './ui/unitView.js?v=18';
-import { renderActivityView } from './ui/activityView.js?v=18';
+import { renderActivityView } from './ui/activityView.js?v=19';
 import { renderNotebookView } from './ui/notebookView.js?v=18';
 import { renderMasteryView } from './ui/masteryView.js?v=18';
 import { renderAdminView } from './ui/adminView.js?v=18';

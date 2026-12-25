@@ -242,7 +242,13 @@
 
 /* Question Rows & Inputs */
 .q-list { display: flex; flex-direction: column; gap: 14px; }
+.q-list.q-list-compact { gap: 8px; }
 .q-list.grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+
+[data-q-anchor] {
+  scroll-margin-top: 110px;
+  scroll-margin-bottom: 96px;
+}
 
 .q-item {
   padding: 12px 14px;
@@ -250,6 +256,38 @@
   border: 1px solid var(--border);
   background: var(--surface);
   transition: border-color 0.15s ease;
+}
+.q-item.q-item-tick {
+  padding: 8px 12px;
+}
+.q-item.q-item-tick .q-item-row {
+  align-items: center;
+}
+.q-item.q-item-tick .q-prompt-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.q-item.q-item-tick .q-prompt-text {
+  flex: 1;
+  min-width: 170px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+.q-item.q-item-tick .tick-change-wrap {
+  margin-top: 0;
+  flex-shrink: 0;
+  min-width: min(100%, 300px);
+}
+.q-item.q-item-tick .tick-btn {
+  padding: 5px 11px;
+  font-size: 0.8rem;
+}
+.q-item.q-item-tick .ielts-input {
+  padding: 5px 10px;
+  font-size: 0.86rem;
 }
 .q-item.is-flagged { border-color: var(--amber); background: var(--amber-soft); }
 .q-item.grade-correct { border-color: var(--teal); background: var(--teal-soft); }
@@ -530,28 +568,33 @@ body[data-contrast="yellow-black"] .ielts-table tr:nth-child(even) td { backgrou
 /* Bottom CD-IELTS Question Navigator Palette */
 .bottom-palette {
   position: sticky;
-  bottom: 10px;
+  bottom: 8px;
   z-index: 40;
-  margin-top: 20px;
-  background: rgba(20, 24, 31, 0.95);
+  margin-top: 18px;
+  background: rgba(20, 24, 31, 0.94);
   color: #fff;
   backdrop-filter: blur(10px);
-  border-radius: var(--r-lg);
-  padding: 12px 16px;
+  border-radius: var(--r-md);
+  padding: 8px 12px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
+  gap: 10px;
+  flex-wrap: nowrap;
   box-shadow: var(--shadow-deck);
 }
 .palette-nums {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
   gap: 5px;
   flex: 1;
+  min-width: 0;
 }
+.palette-nums::-webkit-scrollbar { display: none; }
 .pal-btn {
+  flex-shrink: 0;
   min-width: 30px;
   height: 28px;
   padding: 0 6px;
